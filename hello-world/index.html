@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hello World – Trimble Connect extension</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Hello World</h1>
+      <span id="status" class="pill pill-wait">Connecting…</span>
+    </header>
+
+    <p id="standalone" class="note" hidden>
+      This page is open on its own, outside Trimble Connect. That means the hosting works.
+      Add the manifest URL in your project's Settings → Extensions to see it connect.
+    </p>
+
+    <section id="view-home">
+      <h2>Current project</h2>
+      <dl id="project"><dt>Waiting for Trimble Connect…</dt></dl>
+
+      <h2>Your settings</h2>
+      <dl id="user"><dt>Waiting for Trimble Connect…</dt></dl>
+    </section>
+
+    <section id="view-token" hidden>
+      <h2>Access token test</h2>
+      <p>An access token lets an extension call the Trimble Connect REST API as you
+         (to list files, to-dos and so on). Connect asks for your consent the first time.</p>
+      <button id="btn-token" type="button">Request access token</button>
+      <p id="token-result" class="muted"></p>
+    </section>
+
+    <section id="view-settings" hidden>
+      <h2>Extension settings</h2>
+      <p>This page opens when you click the gear icon next to the extension in
+         Settings → Extensions. A real extension would keep its configuration here.</p>
+    </section>
+
+    <h2>Event log</h2>
+    <ol id="log" class="log"></ol>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

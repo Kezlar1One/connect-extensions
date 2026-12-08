@@ -1,0 +1,9 @@
+{
+  "icon": "https://kezlar1one.github.io/connect-extensions/hello-world/icon.svg",
+  "title": "Hello World",
+  "url": "https://kezlar1one.github.io/connect-extensions/hello-world/index.html",
+  "description": "Test extension: confirms the hosting and Workspace API connection work.",
+  "configCommand": "hello_config",
+  "extensionType": ["project"],
+  "enabled": true
+}
