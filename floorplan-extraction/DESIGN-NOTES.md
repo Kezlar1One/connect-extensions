@@ -2,14 +2,28 @@
 
 Status: concept only, no prototype yet. Last updated 2026-12-08.
 
-## REMINDERS (for the user)
-- **Connect's classification makes no difference to the extension yet.** Hiding classes in
-  the 3D Viewer (e.g. showing only wall + doors) does not change what the extension reads:
-  it streams the original LAS/LAZ file from the project and uses every point inside the
-  cutting box (floor, ceiling, furniture included). The Reality Capture classification most
-  likely lives in Reality Capture's own copy of the data, not in the file in Explorer.
-  To use it, we need a classified LAS/LAZ exported to the project, then add a class filter
-  (e.g. keep only wall 202 and doors 206) while streaming.
+## PARKED / TO REVISIT (single list – details further down)
+1. **Classification doesn't affect the extension yet.** Hiding classes in the 3D Viewer
+   (e.g. only wall + doors) changes nothing: the extension streams the whole original
+   LAS/LAZ from the project and uses every point in the cutting box. Needs a classified
+   LAS/LAZ exported to the project + a class filter while streaming (e.g. wall 202, doors 206).
+2. **Hints and manual edits in Connect** – how users draw "wall here / glazing / not a wall /
+   ignore", accept or reject proposals, edit lines, and keep edits for re-runs.
+3. **Doorways** – currently left as gaps; users will want different behaviour. Gap width
+   alone is not a reliable door test (a door-sized gap at x≈3.65 was wall).
+4. **Context over fixed distances** – remaining numeric limits to convert to context rules
+   (assumed gap/corner 0.30 m, proposal reach, object 15–100 mm & ≤ 2 m, step 15 mm,
+   piece-break spacing, doorway width).
+5. **Corridor face question** – 1.4 m stretch at y≈−0.71 (door-height slice) classed as a
+   wall-hung object: object or wall? Need a context clue to tell them apart.
+6. **Browser version catch-up** – realistic (multi-segment) walls, off-grid walls, hints.
+7. **LAZ speed** – decode chunks in parallel (web workers); confirm Connect download links
+   allow range requests (live test with a .laz in the project).
+8. **Reuse cut slices** – save a cut slice back to the project so big scans stream once.
+9. **COPC** – only if LAZ and pre-cut slices fall short.
+10. **Reality Capture API** – waiting on Trimble (read points/tiles inside a box).
+11. **Cutting box "Done"** – check whether confirming the box in the viewer matters.
+12. **Export** – DXF download / save back to Connect (not built yet).
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
@@ -329,7 +343,7 @@ save a cut slice back to the project for reuse. RC API remains the ideal (tiles 
 Use Connect's own tools for view management (cutting box, camera presets, visibility)
 rather than duplicating them in the extension panel.
 
-## LATER PROBLEM – how users add hints and make manual edits in Connect
+## Hints and manual edits in Connect (parked item 2)
 Needs thinking through before building the extension UI:
 - How to draw "wall here" lines and "ignore" zones over the slice in the 3D Viewer
   (markup/picking APIs? a 2D canvas in the extension panel showing the slice?).
