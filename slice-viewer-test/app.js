@@ -197,7 +197,8 @@ $("btn-run").addEventListener("click", async () => {
     await new Promise((r) => setTimeout(r, 30));   // let the UI update
     const result = FloorplanExtract.extractFloorplan(cut.xy);
     const t2 = performance.now();
-    const n = await drawResult(result, b.positionZ);
+    // draw just under the top of the box, so lines sit above the slice's points in top view
+    const n = await drawResult(result, b.positionZ + b.sizeZ / 2 - 1);
     const r = result.report;
     fill("result", [
       ["Points", `${nKept.toLocaleString()} in box (of ${cut.pointsRead.toLocaleString()} read)`],

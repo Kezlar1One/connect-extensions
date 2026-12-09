@@ -292,6 +292,10 @@ only points inside the box, or use a pre-cut slice file; then run extraction in 
   all class 1). If a classified LAS can be exported, add a class filter to the stream
   (format 6–10: class byte at offset 16; formats 0–5: byte 15 & 0x1F, so codes ≥ 32 need
   LAS 1.4 formats 6+).
+- FULL SCAN TEST: LowerFloorSubset.las (2.3 GB, 125.9 M points) streamed and cut inside
+  Connect in 71.4 s (~33 MB/s); 1.22 M points kept; extraction 0.8 s; 70 faces, 36 proposals.
+  → slicing from the full scan in Connect is practical; pre-cut slices not required.
+  Lines now drawn just under the box top (mid-height lines were hidden by points above).
 - To check: whether the cutting box needs "Done"/confirming in the viewer – the extension
   receives every update while dragging and uses the latest box shown in the panel.
 
