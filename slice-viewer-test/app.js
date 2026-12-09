@@ -267,11 +267,6 @@ $("btn-save").addEventListener("click", () => {
   log(`saved slice-from-box.las (${(lastCut.xy.length / 2).toLocaleString()} points)`);
 });
 
-// ---------------------------------------------------------------- top view
-$("btn-top").addEventListener("click", async () => {
-  try { await API.viewer.setCamera("top", { animationTime: 300 }); } catch (e) { log(`ERROR top view: ${e.message || e}`); }
-});
-
 // ---------------------------------------------------------------- Connect
 function onEvent(event, args) {
   const data = args && args.data;
@@ -295,7 +290,7 @@ async function start() {
     API = await TrimbleConnectWorkspace.connect(window.parent, onEvent, 30000);
     setStatus("Connected", "ok");
     log("Connected to the 3D Viewer");
-    for (const id of ["btn-files", "btn-top"]) $(id).disabled = false;
+    $("btn-files").disabled = false;
   } catch (e) {
     setStatus("Connection failed", "bad");
     log(`Error: ${e.message || e}`);

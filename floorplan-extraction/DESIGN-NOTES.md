@@ -299,6 +299,10 @@ only points inside the box, or use a pre-cut slice file; then run extraction in 
 - To check: whether the cutting box needs "Done"/confirming in the viewer – the extension
   receives every update while dragging and uses the latest box shown in the panel.
 
+## UI principle (user)
+Use Connect's own tools for view management (cutting box, camera presets, visibility)
+rather than duplicating them in the extension panel.
+
 ## LATER PROBLEM – how users add hints and make manual edits in Connect
 Needs thinking through before building the extension UI:
 - How to draw "wall here" lines and "ignore" zones over the slice in the 3D Viewer
