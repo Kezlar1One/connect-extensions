@@ -70,6 +70,34 @@ To verify: point picking returns exact points on point clouds; section box API p
   data stays between Trimble and the user's browser, hosting stays on GitHub Pages).
 - A separate processing server only if browser capacity becomes a limit.
 
+## Prototype v1 (2026-12-09) – `prototype/extract.py`
+Run: `python extract.py Slice.las --out result --mode best|exact|ortho`
+(`compare.py` scores against a manual DXF, `plot.py` draws an overlay.)
+
+Pipeline: 1 cm downsample → local direction at two scales (60 mm and 150 mm) → main
+direction → group points into 0°/90° families (looser line test) and off-grid (strict) →
+per family, find wall-face offsets (histogram peaks) → split into runs at gaps > 0.30 m →
+fit per trueness mode → drop short unconnected runs → join corners/T-junctions per free end
+(auto ≤ 0.15 m, propose ≤ 0.60 m) → propose collinear gaps 0.30–1.50 m (0.70–1.00 m tagged
+as doorway, left open) → flag lines connected to nothing (possible furniture).
+
+Results on Slice.las vs manual DXF (best-fit mode):
+- Recall 96% of scan-supported manual length; no miss longer than 0.3 m.
+- Precision 86%: the extras are real faces the manual skipped (exterior face top-left,
+  bench, partition stub, a dotted "ghost" streak at x≈7.66).
+- Where both exist: median 5 mm apart, 90th percentile 13 mm.
+- 64 lines, 26 corners joined automatically, ~34 proposals to review, 3 doorway gaps.
+- Runs in about 2 s for 546k points.
+- Trueness cost example: a 1.48 m face is truly 1.26° off grid; snapping it costs 42 mm.
+
+Refinements to try next:
+1. Align collinear pieces of one wall to a single shared line (pieces currently snap
+   independently, giving small steps along long walls).
+2. Fewer proposals: auto-accept tiny corner closures; review thresholds with the user.
+3. Ghost/streak detection (dotted lines from reflections): low density along the line.
+4. Furniture: lines attached to a wall but not forming room boundaries (bench case).
+5. Option for which faces to keep (e.g. hide exterior faces) – user preference.
+
 ## Sample data findings (Slice.las vs manuallinework.dxf)
 - 546k points, 100 mm band at Z ≈ 0.50–0.60, building ≈ 18 × 11 m, local coordinates.
 - Wall face scatter ≈ ±9 mm typical, up to ±20 mm where scans are slightly mis-registered.
