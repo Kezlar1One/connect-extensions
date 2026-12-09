@@ -1,0 +1,8 @@
+{
+  "icon": "https://kezlar1one.github.io/connect-extensions/slice-viewer-test/icon.svg",
+  "title": "Slice viewer test",
+  "url": "https://kezlar1one.github.io/connect-extensions/slice-viewer-test/index.html",
+  "description": "Test: read the cutting box and picked points from the 3D Viewer, and draw extracted linework over the scan.",
+  "extensionType": ["3dviewer"],
+  "enabled": true
+}

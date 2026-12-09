@@ -9,6 +9,7 @@ paste the manifest URL, click **Add**, then enable it.
 | Extension | Type | Manifest URL |
 |---|---|---|
 | Hello World | Project | https://kezlar1one.github.io/connect-extensions/hello-world/manifest.json |
+| Slice viewer test | 3D Viewer | https://kezlar1one.github.io/connect-extensions/slice-viewer-test/manifest.json |
 | Slice loader test | Project | https://kezlar1one.github.io/connect-extensions/slice-loader-test/manifest.json |
 
 Don't put passwords, API keys or other secrets in this repository. Anything hosted on GitHub Pages

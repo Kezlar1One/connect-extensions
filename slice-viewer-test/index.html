@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Slice viewer test</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    main { padding: 12px 14px; max-width: none; }
+    h1 { font-size: 17px; }
+    h2 { font-size: 14px; margin: 16px 0 6px; }
+    dl { grid-template-columns: 110px 1fr; padding: 8px 10px; font-size: 13px; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; }
+    button.secondary { background: #fff; color: var(--blue); border: 1px solid var(--blue); }
+    .log { max-height: 260px; }
+    .small { font-size: 12px; }
+  </style>
+  <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Slice viewer test</h1>
+      <span id="status" class="pill pill-wait">Connecting…</span>
+    </header>
+
+    <h2>1. Cutting box</h2>
+    <p class="muted small">Draw or adjust a cutting box with the viewer's own tool. Already have one?
+       Nudge it slightly so the extension hears about it.</p>
+    <dl id="box"><dt>Waiting for a cutting box…</dt></dl>
+
+    <h2>2. Picked point</h2>
+    <p class="muted small">Click on the scan (for example a wall corner).</p>
+    <dl id="pick"><dt>Nothing picked yet</dt></dl>
+
+    <h2>3. Draw slice result over the scan</h2>
+    <p class="muted small">Draws the prototype's lines for Slice.las at the slice height (Z ≈ 0.55 m).</p>
+    <div class="row">
+      <button id="btn-draw" type="button" disabled>Draw lines</button>
+      <button id="btn-clear" type="button" class="secondary" disabled>Clear lines</button>
+    </div>
+    <p id="draw-status" class="muted small"></p>
+
+    <h2>Event log</h2>
+    <ol id="log" class="log"></ol>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
