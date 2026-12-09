@@ -6,6 +6,7 @@
 const $ = (id) => document.getElementById(id);
 let API = null;
 let drawnIds = [];
+let currentBox = null;   // last cutting box (mm, position = centre)
 
 function log(msg) {
   const li = document.createElement("li");
@@ -29,19 +30,22 @@ function showBox(update) {
   const b = update && update.sectionBox;
   if (!b) return;
   if (update.action === "removed") {
+    currentBox = null;
     fill("box", [["Status", "cutting box removed"]]);
     return;
   }
+  currentBox = b;
   // rotation about Z (from the quaternion), for information
   const yaw = Math.atan2(2 * (b.rotationW * b.rotationZ + b.rotationX * b.rotationY),
                          1 - 2 * (b.rotationY * b.rotationY + b.rotationZ * b.rotationZ)) * 180 / Math.PI;
   // position may be the centre or a corner – both readings shown until we confirm which
   fill("box", [
     ["Action", update.action],
-    ["Position (m)", `${m(b.positionX)}, ${m(b.positionY)}, ${m(b.positionZ)}`],
+    ["Centre (m)", `${m(b.positionX)}, ${m(b.positionY)}, ${m(b.positionZ)}`],
     ["Size (m)", `${m(b.sizeX)} × ${m(b.sizeY)} × ${m(b.sizeZ)}`],
-    ["Z if centre", `${m(b.positionZ - b.sizeZ / 2)} … ${m(b.positionZ + b.sizeZ / 2)}`],
-    ["Z if corner", `${m(b.positionZ)} … ${m(b.positionZ + b.sizeZ)}`],
+    ["Slice Z (m)", `${m(b.positionZ - b.sizeZ / 2)} … ${m(b.positionZ + b.sizeZ / 2)}  (${m(b.sizeZ)} thick)`],
+    ["X range (m)", `${m(b.positionX - b.sizeX / 2)} … ${m(b.positionX + b.sizeX / 2)}`],
+    ["Y range (m)", `${m(b.positionY - b.sizeY / 2)} … ${m(b.positionY + b.sizeY / 2)}`],
     ["Rotation", `${yaw.toFixed(2)}° about Z`],
   ]);
   log(`cutting box ${update.action}: ${JSON.stringify(b)}`);
@@ -74,7 +78,8 @@ $("btn-draw").addEventListener("click", async () => {
   try {
     const res = await fetch("result-slice1.json");
     const data = await res.json();
-    const zmm = data.z_m * 1000;
+    // draw inside the cutting box (mid-height) so the box doesn't clip the lines away
+    const zmm = currentBox ? currentBox.positionZ : data.z_m * 1000;
     const all = data.lines.concat(data.proposals);
     const markups = all.map((s) => ({
       start: { positionX: s.p0[0] * 1000, positionY: s.p0[1] * 1000, positionZ: zmm },
@@ -83,7 +88,7 @@ $("btn-draw").addEventListener("click", async () => {
     }));
     const added = await API.markup.addLineMarkups(markups);
     drawnIds = drawnIds.concat((added || []).map((a) => a.id).filter((x) => x !== undefined));
-    $("draw-status").textContent = `Drew ${markups.length} lines (${data.lines.length} walls/assumed, ${data.proposals.length} proposals).`;
+    $("draw-status").textContent = `Drew ${markups.length} lines at Z ${m(zmm)} m (${data.lines.length} walls/assumed, ${data.proposals.length} proposals).`;
     log(`addLineMarkups: ${markups.length} sent, ${(added || []).length} returned`);
     $("btn-clear").disabled = false;
   } catch (e) {
