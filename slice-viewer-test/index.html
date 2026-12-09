@@ -10,12 +10,18 @@
     h1 { font-size: 17px; }
     h2 { font-size: 14px; margin: 16px 0 6px; }
     dl { grid-template-columns: 110px 1fr; padding: 8px 10px; font-size: 13px; }
-    .row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     button.secondary { background: #fff; color: var(--blue); border: 1px solid var(--blue); }
-    .log { max-height: 260px; }
+    select { font: inherit; padding: 6px; max-width: 100%; }
+    .log { max-height: 220px; }
     .small { font-size: 12px; }
+    progress { width: 100%; height: 10px; }
+    .legend span { display: inline-block; margin-right: 10px; font-size: 12px; }
+    .legend i { display: inline-block; width: 14px; height: 3px; margin-right: 4px; vertical-align: middle; }
   </style>
   <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
+  <script src="lasstream.js"></script>
+  <script src="extract.js"></script>
 </head>
 <body>
   <main>
@@ -29,26 +35,38 @@
        Nudge it slightly so the extension hears about it.</p>
     <dl id="box"><dt>Waiting for a cutting box…</dt></dl>
 
-    <h2>2. Pick a point</h2>
+    <h2>2. Point cloud file</h2>
+    <div class="row">
+      <button id="btn-files" type="button" disabled>Find LAS files</button>
+      <select id="file" hidden></select>
+    </div>
+    <p id="file-status" class="muted small">Lists .las files in this project (plain LAS; LAZ not yet).</p>
+
+    <h2>3. Cut slice and extract walls</h2>
+    <div class="row">
+      <button id="btn-run" type="button" disabled>Cut slice &amp; extract</button>
+      <button id="btn-cancel" type="button" class="secondary" hidden>Cancel</button>
+      <button id="btn-clear" type="button" class="secondary" disabled>Clear lines</button>
+    </div>
+    <progress id="progress" max="1" value="0" hidden></progress>
+    <p id="run-status" class="muted small">Needs a cutting box and a file.</p>
+    <dl id="result" hidden></dl>
+    <div class="legend small" id="legend" hidden>
+      <span><i style="background:#1aa046"></i>wall face</span>
+      <span><i style="background:#00a6d6"></i>assumed</span>
+      <span><i style="background:#b5179e"></i>proposal</span>
+      <span><i style="background:#d62728"></i>doorway gap</span>
+      <span><i style="background:#e07b00"></i>check (furniture?)</span>
+      <span><i style="background:#8c564b"></i>wall-hung object</span>
+    </div>
+
+    <h2>Pick a point</h2>
     <div class="row">
       <button id="btn-pick" type="button" disabled>Pick point</button>
       <button id="btn-top" type="button" class="secondary" disabled>Top view</button>
     </div>
     <p id="pick-hint" class="muted small">Press "Pick point", then click once on the scan.</p>
     <dl id="pick"><dt>Nothing picked yet</dt></dl>
-
-    <h2>3. Draw slice result over the scan</h2>
-    <p class="muted small">Draws the prototype's lines for Slice.las at the middle of your cutting box.</p>
-    <div class="row">
-      <button id="btn-draw" type="button" disabled>Draw lines</button>
-      <button id="btn-clear" type="button" class="secondary" disabled>Clear lines</button>
-    </div>
-    <h2>4. Markup test at picked point</h2>
-    <p class="muted small">Draws a 2 m red line, a point and a text label at the picked point, then reads the markups back.</p>
-    <div class="row">
-      <button id="btn-test" type="button" disabled>Test markups</button>
-    </div>
-    <p id="draw-status" class="muted small"></p>
 
     <h2>Event log</h2>
     <ol id="log" class="log"></ol>

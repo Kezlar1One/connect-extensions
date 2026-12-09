@@ -1,14 +1,15 @@
 // Slice viewer test – 3D Viewer extension.
-// 1) listens for the viewer's cutting box (section box) and shows it in metres
-// 2) shows picked points (to compare viewer and LAS coordinates)
-// 3) draws extracted linework as line markups over the scan
+// Cutting box (viewer tool) + LAS file in the project -> stream the file, keep points in the box
+// -> extract wall faces in the browser -> draw them over the scan as line markups.
 
 const $ = (id) => document.getElementById(id);
 let API = null;
+let token = null, tokenWaiter = null, apiBase = null;
+let currentBox = null;          // last cutting box (mm, position = centre)
+let files = [];
 let drawnIds = [];
-let currentBox = null;   // last cutting box (mm, position = centre)
 let pickMode = false;
-let lastPick = null;
+let abort = null;
 
 function log(msg) {
   const li = document.createElement("li");
@@ -25,7 +26,9 @@ function fill(id, rows) {
     dl.append(dt, dd);
   }
 }
-const m = (mm) => (mm / 1000).toFixed(3);
+const m3 = (mm) => (mm / 1000).toFixed(3);
+const fmtBytes = (n) => { if (n == null) return "?"; const u = ["B", "KB", "MB", "GB"]; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return `${n.toFixed(i ? 1 : 0)} ${u[i]}`; };
+function updateRunButton() { $("btn-run").disabled = !(currentBox && $("file").value) || !!abort; }
 
 // ---------------------------------------------------------------- cutting box
 function showBox(update) {
@@ -34,132 +37,211 @@ function showBox(update) {
   if (update.action === "removed") {
     currentBox = null;
     fill("box", [["Status", "cutting box removed"]]);
+    updateRunButton();
     return;
   }
   currentBox = b;
-  // rotation about Z (from the quaternion), for information
   const yaw = Math.atan2(2 * (b.rotationW * b.rotationZ + b.rotationX * b.rotationY),
                          1 - 2 * (b.rotationY * b.rotationY + b.rotationZ * b.rotationZ)) * 180 / Math.PI;
-  // position may be the centre or a corner – both readings shown until we confirm which
   fill("box", [
-    ["Action", update.action],
-    ["Centre (m)", `${m(b.positionX)}, ${m(b.positionY)}, ${m(b.positionZ)}`],
-    ["Size (m)", `${m(b.sizeX)} × ${m(b.sizeY)} × ${m(b.sizeZ)}`],
-    ["Slice Z (m)", `${m(b.positionZ - b.sizeZ / 2)} … ${m(b.positionZ + b.sizeZ / 2)}  (${m(b.sizeZ)} thick)`],
-    ["X range (m)", `${m(b.positionX - b.sizeX / 2)} … ${m(b.positionX + b.sizeX / 2)}`],
-    ["Y range (m)", `${m(b.positionY - b.sizeY / 2)} … ${m(b.positionY + b.sizeY / 2)}`],
+    ["Slice Z (m)", `${m3(b.positionZ - b.sizeZ / 2)} … ${m3(b.positionZ + b.sizeZ / 2)}  (${m3(b.sizeZ)} thick)`],
+    ["X range (m)", `${m3(b.positionX - b.sizeX / 2)} … ${m3(b.positionX + b.sizeX / 2)}`],
+    ["Y range (m)", `${m3(b.positionY - b.sizeY / 2)} … ${m3(b.positionY + b.sizeY / 2)}`],
     ["Rotation", `${yaw.toFixed(2)}° about Z`],
   ]);
-  log(`cutting box ${update.action}: ${JSON.stringify(b)}`);
+  updateRunButton();
 }
 
-// ---------------------------------------------------------------- picked point
+// ---------------------------------------------------------------- access + files
+const isToken = (v) => typeof v === "string" && v.length > 40;
+async function getToken() {
+  if (token) return token;
+  const r = await API.extension.requestPermission("accesstoken");
+  if (isToken(r)) { token = r; return token; }
+  if (String(r).toLowerCase() === "denied") throw new Error("Access was denied in Trimble Connect.");
+  log("waiting for you to approve access in Connect…");
+  return new Promise((resolve, reject) => {
+    tokenWaiter = { resolve, reject };
+    setTimeout(() => reject(new Error("Timed out waiting for approval.")), 120000);
+  });
+}
+const FALLBACK_HOSTS = {
+  northamerica: "https://app.connect.trimble.com/tc/api/2.0", europe: "https://app21.connect.trimble.com/tc/api/2.0",
+  unitedkingdom: "https://app22.connect.trimble.com/tc/api/2.0", asia: "https://app31.connect.trimble.com/tc/api/2.0",
+  australia: "https://app32.connect.trimble.com/tc/api/2.0",
+};
+async function resolveRegion(project) {
+  const loc = String(project.location || "").toLowerCase();
+  try {
+    const regions = await (await fetch("https://app.connect.trimble.com/tc/api/2.0/regions")).json();
+    const hit = (Array.isArray(regions) ? regions : []).find((r) => String(r.location || "").toLowerCase() === loc);
+    if (hit && hit["tc-api"]) return hit["tc-api"].replace(/\/+$/, "");
+  } catch (_) { /* fall back */ }
+  return FALLBACK_HOSTS[loc] || FALLBACK_HOSTS.northamerica;
+}
+async function tc(path) {
+  const res = await fetch(`${apiBase}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText} on ${path}`);
+  return res.json();
+}
+async function listLas(rootId) {
+  const found = [], queue = [{ id: rootId, path: "/" }];
+  let folders = 0;
+  while (queue.length && folders < 60) {
+    const { id, path } = queue.shift();
+    folders++;
+    for (const it of await tc(`/folders/${id}/items`)) {
+      if (String(it.type || "").toUpperCase() === "FOLDER") queue.push({ id: it.id, path: `${path}${it.name}/` });
+      else if (/\.las$/i.test(it.name || "")) found.push({ ...it, folder: path });
+    }
+  }
+  return found;
+}
+
+$("btn-files").addEventListener("click", async () => {
+  $("btn-files").disabled = true;
+  $("file-status").textContent = "Working…";
+  try {
+    await getToken();
+    const project = await API.project.getCurrentProject();
+    apiBase = await resolveRegion(project);
+    const proj = await tc(`/projects/${project.id}`);
+    files = await listLas(proj.rootId || proj.rootFolderId);
+    const sel = $("file");
+    sel.innerHTML = "";
+    for (const f of files) {
+      const o = document.createElement("option");
+      o.value = f.id;
+      o.textContent = `${f.folder === "/" ? "" : f.folder}${f.name} (${fmtBytes(f.size)})`;
+      sel.append(o);
+    }
+    sel.hidden = files.length === 0;
+    $("file-status").textContent = files.length ? `${files.length} file(s) found.` : "No .las files found in this project.";
+    log(`found ${files.length} LAS file(s) via ${apiBase}`);
+    updateRunButton();
+  } catch (e) {
+    $("file-status").textContent = `Error: ${e.message}`;
+    log(`ERROR ${e.message}`);
+  } finally {
+    $("btn-files").disabled = false;
+  }
+});
+$("file").addEventListener("change", updateRunButton);
+
+// ---------------------------------------------------------------- cut + extract + draw
+const COLOURS = {
+  fitted: { r: 26, g: 160, b: 70, a: 255 }, assumed: { r: 0, g: 166, b: 214, a: 255 },
+  isolated: { r: 224, g: 123, b: 0, a: 255 }, object: { r: 140, g: 86, b: 75, a: 255 },
+  proposed: { r: 181, g: 23, b: 158, a: 255 }, doorway: { r: 214, g: 39, b: 40, a: 255 },
+};
+
+async function clearLines() {
+  if (!drawnIds.length) return;
+  try { await API.markup.removeMarkups(drawnIds); } catch (e) { log(`ERROR clearing: ${e.message || e}`); }
+  drawnIds = [];
+}
+
+async function drawResult(result, zmm) {
+  await clearLines();
+  const all = result.lines.concat(result.proposals);
+  const markups = all.map((s) => ({
+    start: { positionX: s.p0[0] * 1000, positionY: s.p0[1] * 1000, positionZ: zmm },
+    end: { positionX: s.p1[0] * 1000, positionY: s.p1[1] * 1000, positionZ: zmm },
+    color: COLOURS[s.kind] || COLOURS.fitted,
+  }));
+  const added = await API.markup.addLineMarkups(markups);
+  drawnIds = (added || []).map((a) => a.id).filter((x) => x !== undefined);
+  $("btn-clear").disabled = false;
+  return markups.length;
+}
+
+$("btn-run").addEventListener("click", async () => {
+  const f = files.find((x) => x.id === $("file").value);
+  if (!f || !currentBox) return;
+  const b = currentBox;
+  const box = {
+    cx: b.positionX / 1000, cy: b.positionY / 1000, cz: b.positionZ / 1000,
+    hx: b.sizeX / 2000, hy: b.sizeY / 2000, hz: b.sizeZ / 2000,
+    q: { x: b.rotationX || 0, y: b.rotationY || 0, z: b.rotationZ || 0, w: b.rotationW == null ? 1 : b.rotationW },
+  };
+  abort = new AbortController();
+  updateRunButton();
+  $("btn-cancel").hidden = false;
+  $("progress").hidden = false;
+  $("progress").value = 0;
+  $("result").hidden = true;
+  const t0 = performance.now();
+  try {
+    await getToken();
+    $("run-status").textContent = `Getting download link for ${f.name}…`;
+    const dl = await tc(`/files/fs/${f.id}/downloadurl`);
+    const url = dl.url || dl.downloadUrl || dl;
+    const res = await fetch(url, { signal: abort.signal });
+    if (!res.ok) throw new Error(`download failed: ${res.status} ${res.statusText}`);
+    const total = Number(res.headers.get("content-length")) || f.size || 0;
+    const cut = await LasStream.streamLasBox(res, box, (p) => {
+      const frac = total ? p.bytesRead / total : 0;
+      $("progress").value = frac;
+      const secs = (performance.now() - t0) / 1000;
+      const rate = p.bytesRead / Math.max(secs, 0.001);
+      const eta = total && rate ? (total - p.bytesRead) / rate : 0;
+      $("run-status").textContent =
+        `Reading ${fmtBytes(p.bytesRead)} of ${fmtBytes(total)} (${(frac * 100).toFixed(0)}%) – ` +
+        `${p.kept.toLocaleString()} points in the box – ${fmtBytes(rate)}/s` + (eta > 1 && !p.done ? `, about ${Math.ceil(eta)} s left` : "");
+    }, abort.signal);
+    const t1 = performance.now();
+    const nKept = cut.xy.length / 2;
+    log(`read ${cut.pointsRead.toLocaleString()} points (${fmtBytes(cut.bytesRead)}) in ${((t1 - t0) / 1000).toFixed(1)} s; kept ${nKept.toLocaleString()}`);
+    if (nKept < 100) throw new Error(`only ${nKept} points inside the cutting box – check the box covers the scan.`);
+    $("run-status").textContent = `Extracting walls from ${nKept.toLocaleString()} points…`;
+    await new Promise((r) => setTimeout(r, 30));   // let the UI update
+    const result = FloorplanExtract.extractFloorplan(cut.xy);
+    const t2 = performance.now();
+    const n = await drawResult(result, b.positionZ);
+    const r = result.report;
+    fill("result", [
+      ["Points", `${nKept.toLocaleString()} in box (of ${cut.pointsRead.toLocaleString()} read)`],
+      ["Time", `read ${((t1 - t0) / 1000).toFixed(1)} s, extract ${((t2 - t1) / 1000).toFixed(1)} s`],
+      ["Walls", `${r.walls} faces, ${r.corners_assumed} corners + ${r.gaps_assumed} gaps assumed`],
+      ["To review", `${r.proposals_to_review} proposals, ${r.doorway_gaps} doorway gaps, ${r.walls_isolated_to_check} to check`],
+      ["Objects", `${r.wall_hung_objects} wall-hung, ${r.walls_behind_furniture_proposed} wall(s) behind furniture`],
+    ]);
+    $("result").hidden = false;
+    $("legend").hidden = false;
+    $("run-status").textContent = `Done – drew ${n} lines.`;
+    log(`extraction: ${JSON.stringify(r)}`);
+  } catch (e) {
+    const msg = e.name === "AbortError" ? "Cancelled." : (e.message || String(e));
+    $("run-status").textContent = `Error: ${msg}`;
+    log(`ERROR ${msg}`);
+  } finally {
+    abort = null;
+    $("btn-cancel").hidden = true;
+    $("progress").hidden = true;
+    updateRunButton();
+  }
+});
+$("btn-cancel").addEventListener("click", () => { if (abort) abort.abort(); });
+$("btn-clear").addEventListener("click", async () => { await clearLines(); log("lines cleared"); });
+
+// ---------------------------------------------------------------- pick + top view
 function showPick(d) {
   if (!pickMode || !d || !d.position) return;
   pickMode = false;
-  lastPick = d;
   $("btn-pick").textContent = "Pick point";
   $("btn-pick").disabled = false;
   $("pick-hint").textContent = "Picked. Press \"Pick point\" to pick again.";
-  $("btn-test").disabled = false;
   const p = d.position;
-  fill("pick", [
-    ["Position (raw)", `${p.x.toFixed(3)}, ${p.y.toFixed(3)}, ${p.z.toFixed(3)}`],
-    ["Model", d.modelId || "–"],
-    ["Point cloud", d.url ? "yes" : "no"],
-  ]);
-  log(`picked: ${JSON.stringify(d)}`);
+  fill("pick", [["Position (m)", `${p.x.toFixed(3)}, ${p.y.toFixed(3)}, ${p.z.toFixed(3)}`]]);
 }
-
-// ---------------------------------------------------------------- draw lines
-const COLOURS = {
-  fitted: { r: 26, g: 160, b: 70, a: 255 },
-  assumed: { r: 0, g: 166, b: 214, a: 255 },
-  isolated: { r: 224, g: 123, b: 0, a: 255 },
-  object: { r: 140, g: 86, b: 75, a: 255 },
-  proposed: { r: 181, g: 23, b: 158, a: 255 },
-  doorway: { r: 214, g: 39, b: 40, a: 255 },
-};
-
-$("btn-draw").addEventListener("click", async () => {
-  $("btn-draw").disabled = true;
-  try {
-    const res = await fetch("result-slice1.json");
-    const data = await res.json();
-    // draw inside the cutting box (mid-height) so the box doesn't clip the lines away
-    const zmm = currentBox ? currentBox.positionZ : data.z_m * 1000;
-    const all = data.lines.concat(data.proposals);
-    const markups = all.map((s) => ({
-      start: { positionX: s.p0[0] * 1000, positionY: s.p0[1] * 1000, positionZ: zmm },
-      end: { positionX: s.p1[0] * 1000, positionY: s.p1[1] * 1000, positionZ: zmm },
-      color: COLOURS[s.kind] || COLOURS.fitted,
-    }));
-    const added = await API.markup.addLineMarkups(markups);
-    drawnIds = drawnIds.concat((added || []).map((a) => a.id).filter((x) => x !== undefined));
-    $("draw-status").textContent = `Drew ${markups.length} lines at Z ${m(zmm)} m (${data.lines.length} walls/assumed, ${data.proposals.length} proposals).`;
-    log(`addLineMarkups: ${markups.length} sent, ${(added || []).length} returned`);
-    $("btn-clear").disabled = false;
-  } catch (e) {
-    $("draw-status").textContent = `Error: ${e.message || e}`;
-    log(`ERROR drawing: ${e.message || e}`);
-  } finally {
-    $("btn-draw").disabled = false;
-    $("btn-pick").disabled = false;
-    $("btn-top").disabled = false;
-  }
-});
-
-$("btn-clear").addEventListener("click", async () => {
-  try {
-    await API.markup.removeMarkups(drawnIds.length ? drawnIds : undefined);
-    log(`removed ${drawnIds.length || "all"} markups`);
-    drawnIds = [];
-    $("draw-status").textContent = "Cleared.";
-  } catch (e) {
-    log(`ERROR clearing: ${e.message || e}`);
-  }
-});
-
-
 $("btn-pick").addEventListener("click", () => {
   pickMode = true;
   $("btn-pick").textContent = "Click on the scan…";
   $("btn-pick").disabled = true;
   $("pick-hint").textContent = "Waiting for one click on the scan.";
 });
-
 $("btn-top").addEventListener("click", async () => {
-  try {
-    await API.viewer.setCamera("top", { animationTime: 300 });
-    log("camera: top view");
-  } catch (e) { log(`ERROR top view: ${e.message || e}`); }
-});
-
-$("btn-test").addEventListener("click", async () => {
-  if (!lastPick) return;
-  const p = lastPick.position;
-  // picks come in metres, markups take millimetres
-  const at = (dx, dy) => ({
-    positionX: (p.x + dx) * 1000, positionY: (p.y + dy) * 1000, positionZ: p.z * 1000,
-    modelId: lastPick.modelId, objectId: lastPick.objectRuntimeId, type: "point",
-  });
-  const red = { r: 230, g: 30, b: 30, a: 255 };
-  try {
-    const l = await API.markup.addLineMarkups([{ start: at(0, 0), end: at(2, 0), color: red }]);
-    log(`test line: ${JSON.stringify(l)}`);
-  } catch (e) { log(`ERROR test line: ${e.message || e}`); }
-  try {
-    const pt = await API.markup.addSinglePointMarkups([{ start: at(0, 0), color: red }]);
-    log(`test point: ${JSON.stringify(pt)}`);
-  } catch (e) { log(`ERROR test point: ${e.message || e}`); }
-  try {
-    const t = await API.markup.addTextMarkup([{ start: at(0, 0), end: at(0.5, 0.5), text: "TEST", color: red }]);
-    log(`test text: ${JSON.stringify(t)}`);
-  } catch (e) { log(`ERROR test text: ${e.message || e}`); }
-  try {
-    const all = await API.markup.getLineMarkups();
-    log(`viewer holds ${all.length} line markups; first: ${JSON.stringify(all[0] || null).slice(0, 300)}`);
-  } catch (e) { log(`ERROR reading markups: ${e.message || e}`); }
+  try { await API.viewer.setCamera("top", { animationTime: 300 }); } catch (e) { log(`ERROR top view: ${e.message || e}`); }
 });
 
 // ---------------------------------------------------------------- Connect
@@ -168,31 +250,28 @@ function onEvent(event, args) {
   switch (event) {
     case "viewer.onSectionBoxChanged": showBox(data); break;
     case "viewer.onPicked": showPick(data); break;
-    case "viewer.onSectionPlaneChanged": log(`section plane ${data && data.action}`); break;
+    case "extension.accessToken":
+      if (isToken(data)) {
+        token = data;
+        if (tokenWaiter) { tokenWaiter.resolve(token); tokenWaiter = null; }
+      } else if (String(data).toLowerCase() === "denied" && tokenWaiter) {
+        tokenWaiter.reject(new Error("Access was denied in Trimble Connect.")); tokenWaiter = null;
+      }
+      break;
     default: break;
   }
 }
 
 async function start() {
-  if (window.parent === window) {
-    setStatus("Not inside Connect", "wait");
-    return;
-  }
+  if (window.parent === window) { setStatus("Not inside Connect", "wait"); return; }
   try {
     API = await TrimbleConnectWorkspace.connect(window.parent, onEvent, 30000);
     setStatus("Connected", "ok");
     log("Connected to the 3D Viewer");
-    $("btn-draw").disabled = false;
-    $("btn-pick").disabled = false;
-    $("btn-top").disabled = false;
-    try {
-      const host = await API.extension.getHost();
-      log(`host: ${JSON.stringify(host)}`);
-    } catch (_) { /* older viewer */ }
+    for (const id of ["btn-files", "btn-pick", "btn-top"]) $(id).disabled = false;
   } catch (e) {
     setStatus("Connection failed", "bad");
     log(`Error: ${e.message || e}`);
   }
 }
-
 start();
