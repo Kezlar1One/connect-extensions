@@ -22,6 +22,21 @@ user review. Some manual input is fine for getting the slice.
   - Standardised: force every wall to 0/90° relative to the main direction.
   - Report the maximum deviation from the scan for each line so the cost of snapping is visible.
 
+## Workflow (decided 2026-12-09)
+The tool is a 3D Viewer extension. Step 1 sets the slice itself, replacing the manual
+cutting-view tool:
+1. **Set slice:** user clicks the floor; the tool sets a section box from floor + offset to
+   floor + offset + thickness (consistent presets, e.g. +1.0 m, 100 mm), switches to a
+   top-down orthographic view. Option: several floor clicks averaged, warn if uneven.
+2. **Get points** for that box (route still open: TRCPS API box/Z-range query if granted;
+   otherwise a matching pre-cut file from Explorer, or a viewer snapshot).
+3. **Fit** wall faces automatically.
+4. **Review** proposals (accept/reject/edit).
+5. **Export** (DXF) and/or overlay in the viewer.
+Slice parameters (floor Z, offset, thickness, XY extent) are stored with the result so it
+is repeatable, and they define the API request if TRCPS read access is available.
+To verify: point picking returns exact points on point clouds; section box API parameters.
+
 ## Automatic (strong scan support only)
 - Fit wall faces to points.
 - Bridge small collinear gaps where both sides clearly line up (limit to be tuned, ~1 m).
