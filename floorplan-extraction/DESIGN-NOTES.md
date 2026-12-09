@@ -273,6 +273,16 @@ extension by streaming the file and keeping only points in the chosen height ban
 Next: box → points. Stream the project's LAS (e.g. LowerFloorSubset.las, 2.3 GB) and keep
 only points inside the box, or use a pre-cut slice file; then run extraction in the browser.
 
+## Live in Connect (2026-12-09) – slice-viewer-test
+- `slice-viewer-test/extract.js`: JavaScript port of the prototype (straight walls, best-fit
+  angles; no realistic mode, off-grid walls or hints yet). Identical counts to Python on all
+  four test slices; ~0.2–0.7 s per slice in Node.
+- `slice-viewer-test/lasstream.js`: streams a plain LAS from the project and keeps only
+  points inside the cutting box (box centre/size/rotation). Verified exact against a direct
+  read; never holds the whole file in memory. LAZ not supported yet.
+- Panel flow: cutting box → "Find LAS files" → choose file → "Cut slice & extract" →
+  progress (bytes, points in box, rate, time left) → lines drawn over the scan.
+
 ## LATER PROBLEM – how users add hints and make manual edits in Connect
 Needs thinking through before building the extension UI:
 - How to draw "wall here" lines and "ignore" zones over the slice in the 3D Viewer
