@@ -34,3 +34,5 @@ extraction work. Read this first in every session.
 ## Publishing
 Push to `main`; GitHub Pages serves `https://kezlar1one.github.io/connect-extensions/…`.
 Manifest URLs are listed in `README.md`.
+When changing a `slice-viewer-test` script, bump the `?v=` stamp on its `<script>` tag in
+`index.html` so browsers don't keep the cached copy (GitHub Pages caches for ~10 min).
