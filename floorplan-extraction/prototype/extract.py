@@ -965,11 +965,18 @@ def extract(P, prm: Params, hints=None):
         report["lines_removed_by_hint"] = n_rm
 
         def drop_along(sg, kinds, tol=0.08):
-            """Remove output lines/proposals that lie along a hinted line."""
-            for coll in (segs, proposals):
-                coll[:] = [q for q in coll if q is sg or q.kind not in kinds
-                           or not (point_seg_distance(q.p0, sg.p0, sg.p1) < tol
-                                   and point_seg_distance(q.p1, sg.p0, sg.p1) < tol)]
+            """Remove output lines/proposals that lie along a hinted line. Proposals are
+            removed if they mostly run along it (a hint confirms them); lines only if fully."""
+            def along(q, full):
+                d = q.p1 - q.p0
+                e = sg.p1 - sg.p0
+                if abs(d @ e) < 0.98 * np.hypot(*d) * np.hypot(*e):
+                    return False
+                S = q.p0 + d * np.linspace(0, 1, 11)[:, None]
+                share = np.mean([point_seg_distance(x, sg.p0, sg.p1) < tol for x in S])
+                return share >= (0.99 if full else 0.5)
+            segs[:] = [q for q in segs if q is sg or q.kind not in kinds or not along(q, True)]
+            proposals[:] = [q for q in proposals if q.kind not in kinds or not along(q, False)]
 
         # window: glazing lines (replace frame fragments and proposals along them)
         win_items = []

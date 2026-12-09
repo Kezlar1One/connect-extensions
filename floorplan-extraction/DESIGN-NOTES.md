@@ -221,6 +221,15 @@ Door-height slice: both user-marked cases handled (bottom-left picture 52 mm, ri
 Remaining: the bottom-left exterior wall still has a ~20 mm offset between two wall
 pieces at −2.34 and −2.32 (left as two pieces).
 
+## User clarifications round 2 (door-height slice)
+User marked 6 stretches as walls. All 5 gap cases had already been proposed by the tool
+(wall behind furniture, gap 1.11 m, gap 1.37 m, gap 1.14 m, step return); the 6th
+(bottom-left exterior) had been found but split. So confirming = accepting proposals –
+the proposal logic is aiming at the right places. One "doorway-size" gap at x≈3.65
+(y 4.0–4.85) is actually wall: gap width alone is not a reliable door test.
+Hints now replace proposals they mostly run along (≥ 50%).
+Open question to user: red ticks at x≈−1.45 and −1.0 on the corridor line (y≈−0.8).
+
 ## LATER PROBLEM – how users add hints and make manual edits in Connect
 Needs thinking through before building the extension UI:
 - How to draw "wall here" lines and "ignore" zones over the slice in the 3D Viewer
