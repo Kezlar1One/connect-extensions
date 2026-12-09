@@ -261,6 +261,18 @@ parse 0.01 s.
 The project also holds LowerFloorSubset.las (2.3 GB) – candidate for slicing inside the
 extension by streaming the file and keeping only points in the chosen height band.
 
+## 3D Viewer integration PROVEN (2026-12-09) – slice-viewer-test extension
+- The viewer's own cutting-box tool can define the slice: the extension receives
+  `viewer.onSectionBoxChanged` (added/updated/removed). Box values are in mm; position is
+  the box CENTRE (dragging one face moves it by half the size change). No "get current box"
+  call, so the extension listens while open.
+- Picks (`viewer.onPicked`, via an explicit "Pick point" button) come in metres and match
+  the LAS coordinates directly (corner picked at −2.93, −1.98 = LAS corner).
+- Extracted lines drawn with `markup.addLineMarkups` (mm) are visible over the scan, once
+  drawn inside the cutting box (lines above/below the box are clipped from view).
+Next: box → points. Stream the project's LAS (e.g. LowerFloorSubset.las, 2.3 GB) and keep
+only points inside the box, or use a pre-cut slice file; then run extraction in the browser.
+
 ## LATER PROBLEM – how users add hints and make manual edits in Connect
 Needs thinking through before building the extension UI:
 - How to draw "wall here" lines and "ignore" zones over the slice in the 3D Viewer
