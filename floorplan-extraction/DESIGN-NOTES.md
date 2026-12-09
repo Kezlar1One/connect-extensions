@@ -200,11 +200,26 @@ the furniture – the far face of a wall faces the other room and is rejected.
 Door-height result: 1 proposal (cabinet in front of the wall at y≈0.68); the slice 1 bench
 correctly gets none (wall behind already detected).
 
-Open issue: bottom-left exterior wall in the door slice comes as three pieces at
-y = −2.36 / −2.29 / −2.32 (±35 mm), probably misaligned scans. Pieces offset by more
-than 15 mm are treated as separate walls, so these end up flagged as unconnected.
-Separating real small steps from registration offsets needs more thought (multi-height
-or registration-quality input could help).
+(Superseded: the bottom-left offsets were a wall-hung object, see below.)
+
+## Wall-hung objects (2026-12-09) – replaces the misalignment ideas
+User: the data is accurate; assume it is right. Small offsets (20–60 mm) next to a wall are
+pictures, TVs and other thin objects hanging on it – not scan misalignment.
+So:
+- Averaging near-parallel faces is OFF (merge_doubles=False). The "misaligned pieces"
+  continuation and "front piece" rules are removed.
+- New rule: a face 15–100 mm in front of a wall face, on the room side and facing the same
+  room, overlapping it or continuing end to end, ≤ 2 m long, not running into a crossing
+  wall → wall-hung object. It goes to layer FP-WALL-OBJECT; the wall continues behind it as
+  an assumed line ("wall behind wall-hung object"). Only the part next to the wall counts
+  (stops at a doorway gap); any remainder stays a wall.
+- Room side: near the face the room side is empty; further out (0.3–3 m) the room has other
+  walls/furniture while the outside of a cropped slice has nothing. Exterior walls of a
+  slice cropped at the facade rely on the far-field test.
+Door-height slice: both user-marked cases handled (bottom-left picture 52 mm, right side
+60 mm, wall stops at the door jamb). Slice 1: recall 96.1%, precision 86.7%.
+Remaining: the bottom-left exterior wall still has a ~20 mm offset between two wall
+pieces at −2.34 and −2.32 (left as two pieces).
 
 ## LATER PROBLEM – how users add hints and make manual edits in Connect
 Needs thinking through before building the extension UI:

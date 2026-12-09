@@ -74,9 +74,12 @@ class Params:
     # --- clean-up
     dup_tol: float = 0.05          # m, a weaker parallel face this close to a stronger one is a duplicate
     dup_overlap: float = 0.80      # share of the weaker face's length that must lie alongside the stronger
-    merge_doubles: bool = True     # merge near-equal parallel faces within dup_tol
+    merge_doubles: bool = False    # (off) average near-equal faces – superseded by wall-hung objects
     debug_point: tuple = None
     behind_max: float = 1.0        # m, furniture may stand up to this far in front of its wall
+    front_max: float = 0.10        # m, wall-hung objects stand up to this far in front of the wall
+    object_min_off: float = 0.015  # m, closer than this it is the same face
+    object_max_len: float = 2.0    # m, longer pieces are not treated as wall-hung objects
     behind_reach: float = 1.5      # m, the wall must continue within this of the furniture's ends
     min_wall: float = 0.30         # m, walls shorter than this survive only if they connect
     connect_tol: float = 0.06
@@ -109,6 +112,8 @@ class Wall:
     dev95_mm: float
     angle_off_grid_deg: float
     seg_ids: list = field(default_factory=list)
+    in_front: bool = False
+    hidden: list = field(default_factory=list)   # (t0, t1) spans hidden behind wall-hung objects
     ends: dict = field(default_factory=dict)   # "start"/"end" -> (seg index, "p0"/"p1")
 
 
@@ -437,11 +442,118 @@ def extract(P, prm: Params, hints=None):
     # ---- duplicate faces: weak parallel faces hugging a stronger one (skirting, double registration)
     AF = P @ R.T   # all raw points in the local frame (downsampling hides real density)
 
+    def open_side(w, exclude=None, band=(0.03, 0.25), far=(0.3, 3.0)):
+        """+1 / -1: which side of the face is the room; 0 if unclear.
+        Near the face the room side is empty; further out the room side has other walls and
+        furniture, while the outside of a cropped slice has nothing at all."""
+        al, pe = (0, 1) if w.family == "H" else (1, 0)
+        o = float(np.median(w.geom_o))
+        m = (AF[:, al] >= w.geom_t[0]) & (AF[:, al] <= w.geom_t[-1])
+        if exclude is not None:
+            m &= ~((AF[:, al] >= exclude[0]) & (AF[:, al] <= exclude[1]))
+        d = AF[m, pe] - o
+        plus = int(((d > band[0]) & (d < band[1])).sum())
+        minus = int(((d < -band[0]) & (d > -band[1])).sum())
+        fplus = int(((d > far[0]) & (d < far[1])).sum())
+        fminus = int(((d < -far[0]) & (d > -far[1])).sum())
+        near = 0
+        if max(plus, minus) >= 20 and max(plus, minus) >= 2 * max(min(plus, minus), 1):
+            near = 1 if plus < minus else -1
+        # a side with (almost) nothing beyond it is outside the scanned area, not the room
+        if fplus < 0.1 * fminus and fminus > 50:
+            return -1
+        if fminus < 0.1 * fplus and fplus > 50:
+            return 1
+        return near
+
     def raw_count(w, ta, tb):
         al, pe = (0, 1) if w.family == "H" else (1, 0)
         o = float(np.median(w.geom_o))
         m = (AF[:, al] >= ta) & (AF[:, al] <= tb) & (np.abs(AF[:, pe] - o) <= 0.012)
         return int(m.sum())
+    # ---- wall-hung objects (pictures, TVs, panels): a face a few cm in front of a wall face,
+    # on the room side and facing the same room, overlapping it or continuing end to end.
+    # The back face is the wall; it continues behind the object (marked assumed).
+    objects = []
+    changed = True
+    while changed:
+        changed = False
+        for i, b in enumerate(walls):
+            for j, f in enumerate(walls):
+                if i == j or f.family != b.family:
+                    continue
+                Lb, Lf = b.geom_t[-1] - b.geom_t[0], f.geom_t[-1] - f.geom_t[0]
+                if Lf > Lb + 1e-6:
+                    continue
+                ov = min(b.geom_t[-1], f.geom_t[-1]) - max(b.geom_t[0], f.geom_t[0])
+                if ov < -prm.assume_gap:
+                    continue                      # not alongside and not end to end
+                tb = min(max(f.geom_t[0], b.geom_t[0]), b.geom_t[-1])
+                ob = float(np.interp((f.geom_t[0] + f.geom_t[-1]) / 2, b.geom_t, b.geom_o))
+                d = float(np.median(f.geom_o)) - ob
+                if not (prm.object_min_off < abs(d) <= prm.front_max):
+                    continue
+                room = open_side(b, exclude=(f.geom_t[0], f.geom_t[-1]))
+                if room == 0:
+                    # no evidence either side of b (e.g. exterior wall, data cropped at the
+                    # facade): take the side the short piece stands on as the room side
+                    room = 1 if d > 0 else -1
+                if d * room <= 0 or open_side(f) not in (room, 0):
+                    continue
+                # the object is only the part of f next to b (stop at f's first real gap,
+                # e.g. a doorway); any remainder of f stays a wall
+                pcs = sorted(f.pieces)
+                if ov > 0:
+                    if any(pcs[k + 1][0] - pcs[k][1] > prm.assume_gap for k in range(len(pcs) - 1)):
+                        continue
+                    keep_obj, rest = pcs, []
+                elif f.geom_t[0] >= b.geom_t[-1] - prm.assume_gap:        # f continues after b
+                    k = 0
+                    while k + 1 < len(pcs) and pcs[k + 1][0] - pcs[k][1] <= prm.assume_gap:
+                        k += 1
+                    keep_obj, rest = pcs[:k + 1], pcs[k + 1:]
+                else:                                                      # f comes before b
+                    k = len(pcs) - 1
+                    while k > 0 and pcs[k][0] - pcs[k - 1][1] <= prm.assume_gap:
+                        k -= 1
+                    keep_obj, rest = pcs[k:], pcs[:k]
+                t0, t1 = float(keep_obj[0][0]), float(keep_obj[-1][1])
+                if t1 - t0 > prm.object_max_len:
+                    continue
+                # a wall-hung object doesn't run into a crossing wall (that would be a wall piece)
+                of_ = float(np.median(f.geom_o))
+                if any(u.family != f.family and min(abs(float(np.median(u.geom_o)) - t0),
+                                                    abs(float(np.median(u.geom_o)) - t1)) < 0.10
+                       and u.geom_t[0] - 0.3 <= of_ <= u.geom_t[-1] + 0.3 for u in walls):
+                    continue
+                obj = Wall(f.family, keep_obj, np.array([t0, t1]),
+                           np.interp([t0, t1], f.geom_t, f.geom_o), sum(p_[2] for p_ in keep_obj),
+                           f.dev95_mm, f.angle_off_grid_deg)
+                # f is an object in front of b: b continues across its span
+                b.hidden.append((t0, t1))
+                if t0 < b.geom_t[0] or t1 > b.geom_t[-1]:
+                    nt0, nt1 = min(t0, b.geom_t[0]), max(t1, b.geom_t[-1])
+                    o0 = float(np.interp(b.geom_t[0], b.geom_t, b.geom_o))
+                    o1 = float(np.interp(b.geom_t[-1], b.geom_t, b.geom_o))
+                    gt = b.geom_t.copy()
+                    go = b.geom_o.copy()
+                    gt[0], gt[-1] = nt0, nt1
+                    go[0], go[-1] = o0, o1
+                    b.geom_t, b.geom_o = gt, go
+                objects.append((obj, abs(d)))
+                if rest:
+                    r0, r1 = float(rest[0][0]), float(rest[-1][1])
+                    walls[j] = Wall(f.family, rest, np.array([r0, r1]),
+                                    np.interp([r0, r1], f.geom_t, f.geom_o), sum(p_[2] for p_ in rest),
+                                    f.dev95_mm, f.angle_off_grid_deg)
+                else:
+                    del walls[j]
+                changed = True
+                break
+            if changed:
+                break
+    report["wall_hung_objects"] = len(objects)
+
     drop = set()
     for i, w in enumerate(walls):
         for j, v in enumerate(walls):
@@ -473,7 +585,9 @@ def extract(P, prm: Params, hints=None):
                     continue
                 ov = min(w.geom_t[-1], v.geom_t[-1]) - max(w.geom_t[0], v.geom_t[0])
                 shorter = min(w.geom_t[-1] - w.geom_t[0], v.geom_t[-1] - v.geom_t[0])
-                if ov < 0.5 * shorter or ov <= 0:
+                overlapping = ov > 0 and ov >= 0.5 * shorter
+                end_to_end = -prm.assume_gap <= ov <= 0.05      # one continues where the other stops
+                if not (overlapping or end_to_end):
                     continue
                 cw = raw_count(w, w.geom_t[0], w.geom_t[-1])
                 cv = raw_count(v, v.geom_t[0], v.geom_t[-1])
@@ -533,15 +647,54 @@ def extract(P, prm: Params, hints=None):
     n_assumed_gaps = 0
     for wi, w in enumerate(walls):
         first, last = None, None
-        for k, (a, b, n) in enumerate(w.pieces):
+        if w.hidden:
+            # timeline of fitted pieces and hidden spans; hidden spans are drawn as assumed
+            iv = [(a, b, "fitted") for a, b, n in w.pieces]
+            for a, b in w.hidden:
+                # only the parts of the hidden span not already fitted
+                cuts = [(a, b)]
+                for pa, pb, _ in w.pieces:
+                    nxt = []
+                    for ca, cb in cuts:
+                        if pb <= ca or pa >= cb:
+                            nxt.append((ca, cb))
+                        else:
+                            if pa > ca:
+                                nxt.append((ca, pa))
+                            if pb < cb:
+                                nxt.append((pb, cb))
+                    cuts = nxt
+                iv += [(ca, cb, "hidden") for ca, cb in cuts if cb - ca > 0.01]
+            iv.sort()
+            w_pieces = iv
+        else:
+            w_pieces = [(a, b, "fitted") for a, b, n in w.pieces]
+        for k, (a, b, src) in enumerate(w_pieces):
+            if src == "hidden":
+                ids = add_along(w, wi, a, b, "assumed", "wall behind wall-hung object")
+                w.seg_ids += ids
+                if first is None:
+                    first = ids[0]
+                last = ids[-1]
+                if k + 1 < len(w_pieces):
+                    nxt = w_pieces[k + 1][0]
+                    if nxt - b > 0.01:
+                        gap = nxt - b
+                        if gap <= prm.assume_gap:
+                            w.seg_ids += add_along(w, wi, b, nxt, "assumed", f"gap {gap:.2f} m filled")
+                        else:
+                            add_along(w, wi, b, nxt, "proposed", f"gap {gap:.2f} m")
+                continue
             ids = add_along(w, wi, a, b, "fitted")
             if first is None:
                 first = ids[0]
             last = ids[-1]
             w.seg_ids += ids
-            if k + 1 < len(w.pieces):
-                nxt = w.pieces[k + 1][0]
+            if k + 1 < len(w_pieces):
+                nxt = w_pieces[k + 1][0]
                 gap = nxt - b
+                if gap <= 0.01:
+                    continue
                 if gap <= prm.assume_gap:
                     w.seg_ids += add_along(w, wi, b, nxt, "assumed", f"gap {gap:.2f} m filled")
                     n_assumed_gaps += 1
@@ -622,6 +775,7 @@ def extract(P, prm: Params, hints=None):
     def outward(si, attr):
         s = segs[si]
         return (s.p0 - s.p1) if attr == "p0" else (s.p1 - s.p0)
+
 
     for si, attr, wi in ends:
         if (si, attr) in done:
@@ -877,6 +1031,13 @@ def extract(P, prm: Params, hints=None):
         return False
     n_iso = 0
     for wi, w in enumerate(walls):
+        if w.in_front:
+            for k in w.seg_ids:
+                if segs[k].kind == "fitted":
+                    segs[k].kind = "isolated"
+                    segs[k].note = "in front of wall line – check (furniture / lining / nib?)"
+            n_iso += 1
+            continue
         if not wall_has_link(w, wi):
             n_iso += 1
             for k in w.seg_ids:
@@ -887,20 +1048,6 @@ def extract(P, prm: Params, hints=None):
     # ---- wall behind furniture: for each unconnected (furniture-like) line, find a parallel wall
     # line close behind it that continues on one or both sides, and propose the hidden stretch
     n_behind = 0
-
-    def open_side(w, exclude=None, band=(0.03, 0.25)):
-        """+1 / -1: which side of the face is open room (fewer raw points); 0 if unclear."""
-        al, pe = (0, 1) if w.family == "H" else (1, 0)
-        o = float(np.median(w.geom_o))
-        m = (AF[:, al] >= w.geom_t[0]) & (AF[:, al] <= w.geom_t[-1])
-        if exclude is not None:
-            m &= ~((AF[:, al] >= exclude[0]) & (AF[:, al] <= exclude[1]))
-        d = AF[m, pe] - o
-        plus = int(((d > band[0]) & (d < band[1])).sum())
-        minus = int(((d < -band[0]) & (d > -band[1])).sum())
-        if max(plus, minus) < 20 or max(plus, minus) < 2 * max(min(plus, minus), 1):
-            return 0
-        return 1 if plus < minus else -1
 
     for wi, w in enumerate(walls):
         if not any(segs[k].kind == "isolated" for k in w.seg_ids):
@@ -949,6 +1096,12 @@ def extract(P, prm: Params, hints=None):
         n_behind += 1
     report["walls_behind_furniture_proposed"] = n_behind
 
+    # ---- wall-hung objects as their own output (so the user sees what was set aside)
+    for f, d in objects:
+        pts = wall_points_on_profile(f, [f.geom_t[0], f.geom_t[-1]], R)
+        segs.append(Seg(pts[0], pts[1], kind="object", family=f.family,
+                        note=f"wall-hung object {d * 1000:.0f} mm in front of wall"))
+
     # ---- report
     report["walls"] = len(walls)
     report["segments_fitted"] = sum(1 for s in segs if s.kind in ("fitted", "isolated"))
@@ -972,7 +1125,8 @@ def write_dxf(path, segs, proposals, z):
     layers = {"fitted": ("FP-FITTED", 3, "CONTINUOUS"), "isolated": ("FP-CHECK", 30, "CONTINUOUS"),
               "assumed": ("FP-ASSUMED", 4, "CONTINUOUS"), "proposed": ("FP-PROPOSED", 6, "DASHED"),
               "doorway": ("FP-DOORWAY-GAP", 1, "DASHED"), "hint": ("FP-USER-HINT", 5, "CONTINUOUS"),
-              "window": ("FP-GLAZING", 2, "CONTINUOUS")}
+              "window": ("FP-GLAZING", 2, "CONTINUOUS"),
+              "object": ("FP-WALL-OBJECT", 8, "CONTINUOUS")}
     for name, col, lt in layers.values():
         doc.layers.add(name, color=col, linetype=lt)
     msp = doc.modelspace()
@@ -1001,7 +1155,7 @@ def main():
         json.dump({"report": report, "params": asdict(prm),
                    "lines": [dict(p0=s.p0.round(4).tolist(), p1=s.p1.round(4).tolist(), kind=s.kind,
                                   wall=s.wall, family=s.family, note=s.note) for s in segs],
-                   "walls": [dict(family=w.family, n_pts=w.n_pts, dev95_mm=round(w.dev95_mm, 1),
+                   "walls": [dict(family=w.family, n_pts=int(w.n_pts), dev95_mm=round(w.dev95_mm, 1),
                                   off_grid_deg=round(w.angle_off_grid_deg, 2), bends=len(w.geom_t) - 2)
                              for w in walls],
                    "proposals": [dict(p0=p.p0.round(4).tolist(), p1=p.p1.round(4).tolist(), kind=p.kind,
