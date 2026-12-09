@@ -28,6 +28,10 @@ Status: concept only, no prototype yet. Last updated 2026-12-09.
 8. **Reuse cut slices** – save a cut slice back to the project so big scans stream once.
 9. **COPC** – only if LAZ and pre-cut slices fall short.
 10. **Reality Capture API** – waiting on Trimble (read points/tiles inside a box).
+    **Workaround found 2026-12-09:** `API.viewer.getPointClouds()` returns `{id, url}` for each
+    Reality Capture cloud shown in the viewer. The URL is a signed (read-only, folder-wide,
+    ~1 week) link to a **Potree 1.7** tileset `cloud.js` – readable from the extension, no
+    token needed. See "Reality Capture tiles" section below. Undocumented: may change.
 11. **Cutting box "Done"** – check whether confirming the box in the viewer matters.
 12. **Export** – DXF download / save back to Connect (not built yet).
 13. **Connect may load/refresh more slowly with the custom extensions** (user observation,
@@ -387,3 +391,26 @@ Needs thinking through before building the extension UI:
   low-coverage rooms the user would not expect the tool to resolve automatically.
 - Note: the DXF sits at Z 0.67 (60 mm cut) while the LAS is a 100 mm band at about 0.55,
   so they are probably different cuts.
+
+
+## Reality Capture tiles (probe, 2026-12-09)
+Test cloud: "Util slice test LAS" (made from Slice.las). Findings:
+- `viewer.getModels()` is empty; `viewer.getPointClouds()` gives the tileset URL
+  (`…/pointclouds/<id>/tilesets/<id>/cloud.js?<SAS signature>`, `sr=d`, read-only, expires
+  in about a week; Connect issues a new one on load).
+- `cloud.js` (JSON served as octet-stream): version 1.7, octreeDir "data", points 527,578,
+  boundingBox (cube) + tightBoundingBox, scale 1e-4, hierarchyStepSize 4,
+  pointAttributes POSITION_CARTESIAN, INTENSITY, CLASSIFICATION, RGB_PACKED,
+  pointClassCount.
+- Coordinates match the source LAS directly (tight box = Slice.las bounds to 0.1 mm).
+- Hierarchy `data/r/r.hrc`: 5 bytes per node (uint8 child mask, uint32 point count),
+  breadth-first. Root 109,127 points matches r.bin size / 18.
+- Tiles `data/r/r<path>.bin`, uncompressed, **18 bytes per point**: X, Y, Z uint32
+  (× scale + node box min), intensity uint16, class uint8, RGB 3 bytes. (RGB_PACKED is 3 bytes
+  here, not Potree's usual 4.) Missing nodes give 404.
+- Every point sits in exactly one node at some level, so a full-density slice = all nodes at
+  all depths whose box overlaps the cutting box. Only those tiles need downloading.
+- The tileset holds 527,578 of Slice.las's 545,943 points (about 3.4% fewer). Check whether the
+  converter drops near-duplicates; probably harmless after the 1 cm voxel step.
+- Classification per point is in the tiles. Here everything is class 1, so this is relevant to
+  parked item 1 once a classified cloud is tested.
