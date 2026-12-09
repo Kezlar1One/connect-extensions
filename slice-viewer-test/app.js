@@ -8,7 +8,6 @@ let token = null, tokenWaiter = null, apiBase = null;
 let currentBox = null;          // last cutting box (mm, position = centre)
 let files = [];
 let drawnIds = [];
-let pickMode = false;
 let abort = null;
 let lastCut = null;             // { xy, z } of the last slice, for download
 
@@ -268,22 +267,7 @@ $("btn-save").addEventListener("click", () => {
   log(`saved slice-from-box.las (${(lastCut.xy.length / 2).toLocaleString()} points)`);
 });
 
-// ---------------------------------------------------------------- pick + top view
-function showPick(d) {
-  if (!pickMode || !d || !d.position) return;
-  pickMode = false;
-  $("btn-pick").textContent = "Pick point";
-  $("btn-pick").disabled = false;
-  $("pick-hint").textContent = "Picked. Press \"Pick point\" to pick again.";
-  const p = d.position;
-  fill("pick", [["Position (m)", `${p.x.toFixed(3)}, ${p.y.toFixed(3)}, ${p.z.toFixed(3)}`]]);
-}
-$("btn-pick").addEventListener("click", () => {
-  pickMode = true;
-  $("btn-pick").textContent = "Click on the scan…";
-  $("btn-pick").disabled = true;
-  $("pick-hint").textContent = "Waiting for one click on the scan.";
-});
+// ---------------------------------------------------------------- top view
 $("btn-top").addEventListener("click", async () => {
   try { await API.viewer.setCamera("top", { animationTime: 300 }); } catch (e) { log(`ERROR top view: ${e.message || e}`); }
 });
@@ -293,7 +277,6 @@ function onEvent(event, args) {
   const data = args && args.data;
   switch (event) {
     case "viewer.onSectionBoxChanged": showBox(data); break;
-    case "viewer.onPicked": showPick(data); break;
     case "extension.accessToken":
       if (isToken(data)) {
         token = data;
@@ -312,7 +295,7 @@ async function start() {
     API = await TrimbleConnectWorkspace.connect(window.parent, onEvent, 30000);
     setStatus("Connected", "ok");
     log("Connected to the 3D Viewer");
-    for (const id of ["btn-files", "btn-pick", "btn-top"]) $(id).disabled = false;
+    for (const id of ["btn-files", "btn-top"]) $(id).disabled = false;
   } catch (e) {
     setStatus("Connection failed", "bad");
     log(`Error: ${e.message || e}`);

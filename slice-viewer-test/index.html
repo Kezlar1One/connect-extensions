@@ -48,6 +48,7 @@
       <button id="btn-cancel" type="button" class="secondary" hidden>Cancel</button>
       <button id="btn-clear" type="button" class="secondary" disabled>Clear lines</button>
       <button id="btn-save" type="button" class="secondary" disabled>Download slice</button>
+      <button id="btn-top" type="button" class="secondary" disabled>Top view</button>
     </div>
     <progress id="progress" max="1" value="0" hidden></progress>
     <p id="run-status" class="muted small">Needs a cutting box and a file.</p>
@@ -60,14 +61,6 @@
       <span><i style="background:#e07b00"></i>check (furniture?)</span>
       <span><i style="background:#8c564b"></i>wall-hung object</span>
     </div>
-
-    <h2>Pick a point</h2>
-    <div class="row">
-      <button id="btn-pick" type="button" disabled>Pick point</button>
-      <button id="btn-top" type="button" class="secondary" disabled>Top view</button>
-    </div>
-    <p id="pick-hint" class="muted small">Press "Pick point", then click once on the scan.</p>
-    <dl id="pick"><dt>Nothing picked yet</dt></dl>
 
     <h2>Event log</h2>
     <ol id="log" class="log"></ol>
