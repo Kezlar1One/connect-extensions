@@ -230,6 +230,28 @@ the proposal logic is aiming at the right places. One "doorway-size" gap at x≈
 Hints now replace proposals they mostly run along (≥ 50%).
 Open question to user: red ticks at x≈−1.45 and −1.0 on the corridor line (y≈−0.8).
 
+## PRINCIPLE (user, 2026-12-09): use context, not fixed distances
+"Too specific to use 0.X metres – you have to look at context." Rules should be based on
+relationships (which space a face looks into, what a line connects to, what continues
+either side) rather than hard-coded distances. Numbers should only be loose outer limits.
+
+Applied so far:
+- T-junction rule: a wall may only run into the middle of a face from the space that face
+  looks into (its open side). Fixes partitions being joined through the inside of the
+  corridor wall to the corridor's far face (user's red dashes). At plain corners (two ends
+  meeting) both inside and outside corners are allowed.
+- Open side ("which space a face looks into"): near the face the room side is empty;
+  looking all the way out, a room always ends at another wall while the outside of a
+  cropped slice has nothing. (A fixed 3 m look-out failed for big empty rooms.)
+- Removed: the "pocket ≤ 0.6 m" rule and the "stop within 0.15 m of a face" rule.
+
+Numeric limits still in the code that should move to context over time: assumed gap /
+corner 0.30 m, proposal reach (0.6–1.5 m, 15% of wall), wall-hung object 15–100 mm and
+≤ 2 m, step 15 mm, piece-break spacing factor, doorway width 0.7–1.0 m.
+
+Question to user: the 1.4 m section of corridor face at y≈−0.71 (x −2.2 to −0.8), 40–60 mm
+proud of the faces either side, is classed as a wall-hung object. Object or wall?
+
 ## LATER PROBLEM – how users add hints and make manual edits in Connect
 Needs thinking through before building the extension UI:
 - How to draw "wall here" lines and "ignore" zones over the slice in the 3D Viewer

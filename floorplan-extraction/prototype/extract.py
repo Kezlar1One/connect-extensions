@@ -442,7 +442,7 @@ def extract(P, prm: Params, hints=None):
     # ---- duplicate faces: weak parallel faces hugging a stronger one (skirting, double registration)
     AF = P @ R.T   # all raw points in the local frame (downsampling hides real density)
 
-    def open_side(w, exclude=None, band=(0.03, 0.25), far=(0.3, 3.0)):
+    def open_side(w, exclude=None, band=(0.03, 0.25), far=(0.3, 1e9)):
         """+1 / -1: which side of the face is the room; 0 if unclear.
         Near the face the room side is empty; further out the room side has other walls and
         furniture, while the outside of a cropped slice has nothing at all."""
@@ -777,6 +777,26 @@ def extract(P, prm: Params, hints=None):
         return (s.p0 - s.p1) if attr == "p0" else (s.p1 - s.p0)
 
 
+    side_cache = {}
+
+    def wall_side(k):
+        if k not in side_cache:
+            side_cache[k] = open_side(walls[k])
+        return side_cache[k]
+
+    def same_space(a, b):
+        """Context rule: a wall can only meet a face that looks into the space the wall is in.
+        b's open (room) side must point towards a. Unknown evidence → allowed."""
+        if b.wall < 0 or b.family not in ("H", "V") or a.family == b.family:
+            return True
+        side = wall_side(b.wall)
+        if side == 0:
+            return True
+        pe = 1 if b.family == "H" else 0
+        o_b = float(np.median(walls[b.wall].geom_o))
+        mid_a = ((a.p0 + a.p1) / 2) @ R.T
+        return (mid_a[pe] - o_b) * side > 0
+
     for si, attr, wi in ends:
         if (si, attr) in done:
             continue
@@ -802,6 +822,9 @@ def extract(P, prm: Params, hints=None):
                 continue   # X lies back inside this wall by more than a small trim
             if point_seg_distance(X, b.p0, b.p1) < 1e-6:
                 b_attr, ext_b = None, 0.0
+                # T-junction: a wall can only run into a face from the space that face looks into
+                if not same_space(a, b):
+                    continue
             else:
                 d0, d1 = np.hypot(*(b.p0 - X)), np.hypot(*(b.p1 - X))
                 b_attr, ext_b = ("p0", d0) if d0 <= d1 else ("p1", d1)
