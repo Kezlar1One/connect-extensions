@@ -74,6 +74,10 @@ class Params:
     # --- clean-up
     dup_tol: float = 0.05          # m, a weaker parallel face this close to a stronger one is a duplicate
     dup_overlap: float = 0.80      # share of the weaker face's length that must lie alongside the stronger
+    merge_doubles: bool = True     # merge near-equal parallel faces within dup_tol
+    debug_point: tuple = None
+    behind_max: float = 1.0        # m, furniture may stand up to this far in front of its wall
+    behind_reach: float = 1.5      # m, the wall must continue within this of the furniture's ends
     min_wall: float = 0.30         # m, walls shorter than this survive only if they connect
     connect_tol: float = 0.06
     offgrid_min_len: float = 1.0
@@ -258,7 +262,7 @@ def wall_points_on_profile(wall, t_values, R):
     return to_world(np.asarray(t_values, float), o, wall.family, R)
 
 
-def snap_hints(lines, walls, A, R, prm, band=0.25, end_reach=0.5):
+def snap_hints(lines, walls, A, R, prm, band=0.25, end_reach=0.5, kind="hint", others=()):
     """Turn rough user-drawn lines into precise ones (two passes).
     Pass 1 – position: direction snapped to the building grid if within 10°; the line moves to
              the closest detected wall face of that direction within `band` that overlaps it,
@@ -281,14 +285,19 @@ def snap_hints(lines, walls, A, R, prm, band=0.25, end_reach=0.5):
                 continue
             t0, t1 = sorted([l0[al], l1[al]])
             o_h = (l0[pe] + l1[pe]) / 2
-            best, source = None, "as drawn"
+            best, source, best_key = None, "as drawn", None
             for w in walls:
                 if w.family != fam:
                     continue
                 o_w = float(np.median(w.geom_o))
                 overlap = min(t1, w.geom_t[-1]) - max(t0, w.geom_t[0])
-                if abs(o_w - o_h) <= band and overlap > 0 and (best is None or abs(o_w - o_h) < abs(best - o_h)):
-                    best, source = o_w, "snapped to wall"
+                if abs(o_w - o_h) > band or overlap < -2.0:
+                    continue
+                # overlapping walls win; otherwise the nearest wall continuing in line (gap ≤ 2 m)
+                key = (0 if overlap > 0 else 1, abs(o_w - o_h))
+                if best_key is None or key < best_key:
+                    best, best_key = o_w, key
+                    source = "snapped to wall" if overlap > 0 else "snapped to wall line nearby"
             if best is None:
                 m = (A[:, al] > t0) & (A[:, al] < t1) & (np.abs(A[:, pe] - o_h) <= band)
                 if m.sum() >= 20:
@@ -299,10 +308,11 @@ def snap_hints(lines, walls, A, R, prm, band=0.25, end_reach=0.5):
     # crossing candidates: (family, position, t-range)
     cross = [(w.family, float(np.median(w.geom_o)), w.geom_t[0], w.geom_t[-1]) for w in walls]
     cross += [(it["fam"], it["o"], it["t0"], it["t1"]) for it in items if it["fam"]]
+    cross += list(others)
     out = []
     for it in items:
         if it["fam"] is None:
-            out.append(Seg(np.array(it["p0"]), np.array(it["p1"]), kind="hint", note="user hint (" + it["source"] + ")"))
+            out.append(Seg(np.array(it["p0"]), np.array(it["p1"]), kind=kind, note="user hint (" + it["source"] + ")"))
             continue
         def snap_end(t_end):
             cand = None
@@ -318,7 +328,8 @@ def snap_hints(lines, walls, A, R, prm, band=0.25, end_reach=0.5):
         o = it["o"]
         loc = np.array([[ta, o], [tb, o]]) if it["fam"] == "H" else np.array([[o, ta], [o, tb]])
         p = loc @ R
-        out.append(Seg(p[0], p[1], kind="hint", family=it["fam"], note="user hint (" + it["source"] + ")"))
+        out.append(Seg(p[0], p[1], kind=kind, family=it["fam"], note="user hint (" + it["source"] + ")"))
+    snap_hints.last_items = [(it["fam"], it["o"], it["t0"], it["t1"]) for it in items if it["fam"]]
     return out
 
 
@@ -447,6 +458,54 @@ def extract(P, prm: Params, hints=None):
                 break
     report["duplicate_faces_dropped"] = len(drop)
     walls = [w for i, w in enumerate(walls) if i not in drop]
+
+    # ---- near-equal doubles (e.g. two scans misaligned by a few cm): merge into one face
+    merged = 0
+    changed = prm.merge_doubles
+    while changed:
+        changed = False
+        for i in range(len(walls)):
+            for j in range(i + 1, len(walls)):
+                w, v = walls[i], walls[j]
+                if v.family != w.family:
+                    continue
+                if abs(float(np.median(w.geom_o)) - float(np.median(v.geom_o))) > prm.dup_tol:
+                    continue
+                ov = min(w.geom_t[-1], v.geom_t[-1]) - max(w.geom_t[0], v.geom_t[0])
+                shorter = min(w.geom_t[-1] - w.geom_t[0], v.geom_t[-1] - v.geom_t[0])
+                if ov < 0.5 * shorter or ov <= 0:
+                    continue
+                cw = raw_count(w, w.geom_t[0], w.geom_t[-1])
+                cv = raw_count(v, v.geom_t[0], v.geom_t[-1])
+                knots = np.unique(np.r_[w.geom_t, v.geom_t])
+                if prm.walls == "straight":
+                    knots = np.array([knots[0], knots[-1]])
+                # weighted average of the two faces where both exist, either face elsewhere
+                ow = np.interp(knots, w.geom_t, w.geom_o)
+                ovv = np.interp(knots, v.geom_t, v.geom_o)
+                in_w = (knots >= w.geom_t[0]) & (knots <= w.geom_t[-1])
+                in_v = (knots >= v.geom_t[0]) & (knots <= v.geom_t[-1])
+                o_all = np.where(in_w & in_v, (cw * ow + cv * ovv) / max(cw + cv, 1),
+                                 np.where(in_w, ow, ovv))
+                if prm.walls == "straight":
+                    o_all[:] = (cw * float(np.median(w.geom_o)) + cv * float(np.median(v.geom_o))) / max(cw + cv, 1)
+                pcs = sorted(w.pieces + v.pieces)
+                union = [list(pcs[0])]
+                for a_, b_, n_ in pcs[1:]:
+                    if a_ <= union[-1][1]:
+                        union[-1][1] = max(union[-1][1], b_)
+                        union[-1][2] += n_
+                    else:
+                        union.append([a_, b_, n_])
+                walls[i] = Wall(w.family, [tuple(u) for u in union], knots, o_all, w.n_pts + v.n_pts,
+                                max(w.dev95_mm, v.dev95_mm), min(w.angle_off_grid_deg, v.angle_off_grid_deg))
+                del walls[j]
+                merged += 1
+                changed = True
+                break
+            if changed:
+                break
+    report["double_faces_merged"] = merged
 
     # ---- 5: lay out each wall into fitted / assumed / proposed / doorway segments
     segs: list[Seg] = []
@@ -597,6 +656,8 @@ def extract(P, prm: Params, hints=None):
             cost = ext_a + ext_b
             if best is None or cost < best[0]:
                 best = (cost, sj, X, ext_a, b_attr, ext_b)
+        if prm.debug_point is not None and np.hypot(*(E - np.array(prm.debug_point))) < 0.1:
+            print("DEBUG end", E.round(3), "wall", wi, "best", None if best is None else (round(best[0], 3), best[1], best[2].round(3), segs[best[1]].kind, segs[best[1]].wall))
         if best is None:
             continue
         _, sj, X, ext_a, b_attr, ext_b = best
@@ -719,27 +780,99 @@ def extract(P, prm: Params, hints=None):
     report["steps_assumed"] = n_steps_assumed
     report["steps_proposed"] = n_steps_proposed
 
-    # ---- user hints: rough lines snapped onto the detected geometry
-    if hints and hints.get("add"):
-        n_h = 0
-        for sg in snap_hints(hints["add"], walls, A, R, prm):
-            segs.append(sg)
-            n_h += 1
-            # a hint replaces proposals lying along it
-            proposals[:] = [q for q in proposals
-                            if not (point_seg_distance(q.p0, sg.p0, sg.p1) < 0.08
-                                    and point_seg_distance(q.p1, sg.p0, sg.p1) < 0.08)]
-        report["hint_lines"] = n_h
+    # ---- user hints
+    if hints:
+        def near_stroke(sg, stroke, tol=0.15):
+            pts = np.array(stroke, float)
+            d = lambda q: min(point_seg_distance(q, a_, b_) for a_, b_ in zip(pts[:-1], pts[1:]))
+            mid = (sg.p0 + sg.p1) / 2
+            return d(sg.p0) <= tol and d(sg.p1) <= tol and d(mid) <= tol
+
+        # remove: delete output lines lying along a user stroke ("not a wall")
+        n_rm = 0
+        for stroke in hints.get("remove", []):
+            before = len(segs) + len(proposals)
+            keep_idx = [k for k, sg in enumerate(segs) if not near_stroke(sg, stroke)]
+            remap = {old: new for new, old in enumerate(keep_idx)}
+            segs[:] = [segs[k] for k in keep_idx]
+            # keep the record of joined ends in step with the new numbering
+            done_new = {(remap[k], at) for k, at in done if k in remap}
+            done.clear()
+            done.update(done_new)
+            for w in walls:
+                w.seg_ids = [remap[k] for k in w.seg_ids if k in remap]
+                for key in ("start", "end"):
+                    if w.ends.get(key) and w.ends[key][0] not in remap:
+                        w.ends[key] = None
+                    elif w.ends.get(key):
+                        w.ends[key] = (remap[w.ends[key][0]], w.ends[key][1])
+            proposals[:] = [q for q in proposals if not near_stroke(q, stroke)]
+            n_rm += before - len(segs) - len(proposals)
+        report["lines_removed_by_hint"] = n_rm
+
+        def drop_along(sg, kinds, tol=0.08):
+            """Remove output lines/proposals that lie along a hinted line."""
+            for coll in (segs, proposals):
+                coll[:] = [q for q in coll if q is sg or q.kind not in kinds
+                           or not (point_seg_distance(q.p0, sg.p0, sg.p1) < tol
+                                   and point_seg_distance(q.p1, sg.p0, sg.p1) < tol)]
+
+        # window: glazing lines (replace frame fragments and proposals along them)
+        win_items = []
+        if hints.get("window"):
+            wins = snap_hints(hints["window"], walls, A, R, prm, kind="window")
+            win_items = snap_hints.last_items
+            for sg in wins:
+                sg.note = sg.note.replace("user hint", "glazing (user hint)")
+                segs.append(sg)
+                drop_along(sg, ("fitted", "isolated", "assumed", "proposed", "doorway"))
+            report["glazing_lines"] = len(wins)
+
+        # add: walls; only the parts not already drawn are added
+        if hints.get("add"):
+            adds = snap_hints(hints["add"], walls, A, R, prm, others=win_items)
+            n_h, filled = 0, 0.0
+            existing = [q for q in segs if q.kind in ("fitted", "isolated", "assumed", "window")]
+            for sg in adds:
+                L = sg.length
+                n = max(2, int(L / 0.01) + 1)
+                S = sg.p0 + (sg.p1 - sg.p0) * np.linspace(0, 1, n)[:, None]
+                cov = np.array([any(point_seg_distance(q, e.p0, e.p1) < 0.03 for e in existing) for q in S])
+                k = 0
+                while k < n:
+                    if not cov[k]:
+                        j = k
+                        while j < n and not cov[j]:
+                            j += 1
+                        a_, b_ = S[max(k - 1, 0)], S[min(j, n - 1)]
+                        if np.hypot(*(b_ - a_)) >= 0.05:
+                            piece = Seg(a_.copy(), b_.copy(), kind="hint", family=sg.family, note=sg.note)
+                            segs.append(piece)
+                            drop_along(piece, ("proposed", "doorway"))
+                            n_h += 1
+                            filled += piece.length
+                        k = j
+                    else:
+                        k += 1
+                # existing lines along a confirmed wall are no longer "isolated"
+                for e in segs:
+                    if e.kind == "isolated" and point_seg_distance(e.p0, sg.p0, sg.p1) < 0.05 and point_seg_distance(e.p1, sg.p0, sg.p1) < 0.05:
+                        e.kind = "fitted"
+                        e.note = "confirmed by user hint"
+            report["hint_lines"] = n_h
+            report["hint_length_filled_m"] = round(filled, 2)
 
     # ---- flag walls connected to nothing (possible furniture)
     def wall_has_link(w, wi):
         for key in ("start", "end"):
-            if w.ends[key] and (w.ends[key][0], w.ends[key][1]) in done:
+            if w.ends.get(key) and (w.ends[key][0], w.ends[key][1]) in done:
                 return True
         my = [segs[k] for k in w.seg_ids]
+        if not my:
+            return True
         for p in (my[0].p0, my[-1].p1):
             for k, o in enumerate(segs):
-                if o.wall != wi and o.kind in ("fitted", "assumed", "hint") and point_seg_distance(p, o.p0, o.p1) <= prm.connect_tol:
+                if o.wall != wi and o.kind in ("fitted", "assumed", "hint", "window") and point_seg_distance(p, o.p0, o.p1) <= prm.connect_tol:
                     return True
         return False
     n_iso = 0
@@ -750,6 +883,71 @@ def extract(P, prm: Params, hints=None):
                 if segs[k].kind == "fitted":
                     segs[k].kind = "isolated"
                     segs[k].note = "not connected to other walls – check (furniture?)"
+
+    # ---- wall behind furniture: for each unconnected (furniture-like) line, find a parallel wall
+    # line close behind it that continues on one or both sides, and propose the hidden stretch
+    n_behind = 0
+
+    def open_side(w, exclude=None, band=(0.03, 0.25)):
+        """+1 / -1: which side of the face is open room (fewer raw points); 0 if unclear."""
+        al, pe = (0, 1) if w.family == "H" else (1, 0)
+        o = float(np.median(w.geom_o))
+        m = (AF[:, al] >= w.geom_t[0]) & (AF[:, al] <= w.geom_t[-1])
+        if exclude is not None:
+            m &= ~((AF[:, al] >= exclude[0]) & (AF[:, al] <= exclude[1]))
+        d = AF[m, pe] - o
+        plus = int(((d > band[0]) & (d < band[1])).sum())
+        minus = int(((d < -band[0]) & (d > -band[1])).sum())
+        if max(plus, minus) < 20 or max(plus, minus) < 2 * max(min(plus, minus), 1):
+            return 0
+        return 1 if plus < minus else -1
+
+    for wi, w in enumerate(walls):
+        if not any(segs[k].kind == "isolated" for k in w.seg_ids):
+            continue
+        a, b = float(w.geom_t[0]), float(w.geom_t[-1])
+        oF = float(np.median(w.geom_o))
+        best = None
+        for vj, v in enumerate(walls):
+            if vj == wi or v.family != w.family:
+                continue
+            if any(segs[k].kind == "isolated" for k in v.seg_ids):
+                continue
+            oV = float(np.median(v.geom_o))
+            if not (0.03 < abs(oV - oF) <= prm.behind_max):
+                continue
+            # the wall behind must face the furniture's room (not be the far face of a wall)
+            toward_F = 1 if oF > oV else -1
+            if open_side(v, exclude=(a, b)) != toward_F:
+                continue
+            # neighbours on the same line as v (within step_tol), left and right of the furniture
+            line = [u for u in walls if u.family == w.family and abs(float(np.median(u.geom_o)) - oV) <= prm.step_tol
+                    and not any(segs[k].kind == "isolated" for k in u.seg_ids)]
+            left = [u.geom_t[-1] for u in line if u.geom_t[-1] <= a + 0.2 and a - u.geom_t[-1] <= prm.behind_reach]
+            right = [u.geom_t[0] for u in line if u.geom_t[0] >= b - 0.2 and u.geom_t[0] - b <= prm.behind_reach]
+            covered = any(u.geom_t[0] <= a + 0.05 and u.geom_t[-1] >= b - 0.05 for u in line)
+            if covered or not (left or right):
+                continue
+            t0 = max(left) if left else a
+            t1 = min(right) if right else b
+            if t1 - t0 < 0.2:
+                continue
+            score = (-(bool(left) + bool(right)), abs(oV - oF))
+            if best is None or score < best[0]:
+                best = (score, oV, t0, t1, bool(left) and bool(right))
+        if best is None:
+            continue
+        _, oV, t0, t1, both = best
+        pts = to_world(np.array([t0, t1]), np.array([oV, oV]), w.family, R)
+        g = gid[0]
+        gid[0] += 1
+        proposals.append(Seg(pts[0], pts[1], kind="proposed", family=w.family, group=g,
+                             note="wall behind furniture (" + ("continues both sides" if both else "continues one side") + ")"))
+        for k in w.seg_ids:
+            if segs[k].kind == "isolated":
+                segs[k].note = "furniture / fixture in front of a wall (check)"
+        n_behind += 1
+    report["walls_behind_furniture_proposed"] = n_behind
 
     # ---- report
     report["walls"] = len(walls)
@@ -773,7 +971,8 @@ def write_dxf(path, segs, proposals, z):
     doc.units = ezdxf.units.M
     layers = {"fitted": ("FP-FITTED", 3, "CONTINUOUS"), "isolated": ("FP-CHECK", 30, "CONTINUOUS"),
               "assumed": ("FP-ASSUMED", 4, "CONTINUOUS"), "proposed": ("FP-PROPOSED", 6, "DASHED"),
-              "doorway": ("FP-DOORWAY-GAP", 1, "DASHED"), "hint": ("FP-USER-HINT", 5, "CONTINUOUS")}
+              "doorway": ("FP-DOORWAY-GAP", 1, "DASHED"), "hint": ("FP-USER-HINT", 5, "CONTINUOUS"),
+              "window": ("FP-GLAZING", 2, "CONTINUOUS")}
     for name, col, lt in layers.values():
         doc.layers.add(name, color=col, linetype=lt)
     msp = doc.modelspace()

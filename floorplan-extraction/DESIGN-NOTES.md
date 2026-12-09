@@ -178,6 +178,34 @@ step) and merge: a face seen at any height counts; a doorway must be open at eve
 and on both faces of the wall; walls hidden by furniture or mirrors at one height are filled
 from another.
 
+## Hint types and furniture (2026-12-09, door-height slice)
+Hint types (colours in sketches are only the user's convenience, not a convention):
+- `add` – wall here: snapped, and now only fills parts not already drawn (no overlaps).
+- `window` – glazing / sliding doors: snapped like walls, own layer FP-GLAZING, replaces
+  frame fragments and proposals along it.
+- `remove` – stroke over lines that are not walls (furniture, fixtures): deleted.
+- `ignore` – polygon: points removed before extraction.
+Snapping now also uses a wall continuing in line within 2 m, if none overlaps.
+
+Double faces: near-equal parallel faces within 50 mm that overlap (≥ 50% of the shorter)
+are merged into one, weighted by raw point count (e.g. two misaligned scans). Slice 1:
+precision 86.7% → 88.5%, recall 96.1% → 95.1%.
+Bug fixed: "remove" hints renumbered lines without updating the joined-ends record.
+
+Wall behind furniture (user confirmed the furniture flags look right): for each unconnected
+(furniture-like) line, look for a parallel wall line 30 mm–1 m behind it that continues
+within 1.5 m on one or both sides, and is not already continuous behind it; propose the
+hidden stretch. To avoid wall-thickness assumptions, the wall's open (room) side must face
+the furniture – the far face of a wall faces the other room and is rejected.
+Door-height result: 1 proposal (cabinet in front of the wall at y≈0.68); the slice 1 bench
+correctly gets none (wall behind already detected).
+
+Open issue: bottom-left exterior wall in the door slice comes as three pieces at
+y = −2.36 / −2.29 / −2.32 (±35 mm), probably misaligned scans. Pieces offset by more
+than 15 mm are treated as separate walls, so these end up flagged as unconnected.
+Separating real small steps from registration offsets needs more thought (multi-height
+or registration-quality input could help).
+
 ## LATER PROBLEM – how users add hints and make manual edits in Connect
 Needs thinking through before building the extension UI:
 - How to draw "wall here" lines and "ignore" zones over the slice in the 3D Viewer

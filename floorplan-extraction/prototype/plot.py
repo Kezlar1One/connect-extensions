@@ -34,8 +34,8 @@ def main():
             ax.plot(pts[:, 0], pts[:, 1], "-", c="#f2b134", lw=3.5, alpha=0.45, zorder=2)
     for s in R["lines"]:
         p0, p1 = np.array(s["p0"]), np.array(s["p1"])
-        col = {"isolated": "#e07b00", "assumed": "#00a6d6", "hint": "#1f3fbf"}.get(s.get("kind"), "#1a7f37")
-        ax.plot(*np.c_[p0, p1], "-", c=col, lw=2.5 if s.get("kind") == "hint" else 1.4, zorder=3)
+        col = {"isolated": "#e07b00", "assumed": "#00a6d6", "hint": "#1f3fbf", "window": "#e6b800"}.get(s.get("kind"), "#1a7f37")
+        ax.plot(*np.c_[p0, p1], "-", c=col, lw=2.5 if s.get("kind") in ("hint", "window") else 1.4, zorder=3)
         if zoom:
             ax.plot(*np.c_[p0, p1], "o", c="#1a7f37", ms=3, zorder=3)
     for p in R["proposals"]:
@@ -52,7 +52,8 @@ def main():
                Line2D([], [], c="#1a7f37", label="auto: fitted face"),
                Line2D([], [], c="#00a6d6", label="auto: assumed (small gap / corner, marked)"),
                Line2D([], [], c="#e07b00", label="auto: isolated line (check – furniture?)"),
-               Line2D([], [], c="#1f3fbf", lw=2.5, label="from your hint (snapped)"),
+               Line2D([], [], c="#1f3fbf", lw=2.5, label="wall from your hint (snapped, fills gaps only)"),
+               Line2D([], [], c="#e6b800", lw=2.5, label="glazing from your hint"),
                Line2D([], [], c="#b5179e", ls="--", label="proposal (needs confirming)"),
                Line2D([], [], c="#d62728", ls="--", label="doorway-sized gap (left open)")]
     if a.manual:
