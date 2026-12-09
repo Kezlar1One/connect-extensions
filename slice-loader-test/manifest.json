@@ -1,0 +1,8 @@
+{
+  "icon": "https://kezlar1one.github.io/connect-extensions/slice-loader-test/icon.svg",
+  "title": "Slice loader test",
+  "url": "https://kezlar1one.github.io/connect-extensions/slice-loader-test/index.html",
+  "description": "Test: read a LAS slice file from this project and draw it as a plan.",
+  "extensionType": ["project"],
+  "enabled": true
+}

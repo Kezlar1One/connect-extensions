@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Slice loader test – Trimble Connect extension</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    main { max-width: 1100px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    table { border-collapse: collapse; width: 100%; background: #fff; border: 1px solid var(--line); }
+    td, th { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+    tr.file:hover { background: #eef5fb; cursor: pointer; }
+    canvas { background: #1f2329; border-radius: 6px; width: 100%; max-width: 1000px; display: block; }
+    .stats { font: 12px/1.6 ui-monospace, Consolas, monospace; }
+  </style>
+  <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Slice loader test</h1>
+      <span id="status" class="pill pill-wait">Connecting…</span>
+    </header>
+    <p id="standalone" class="note" hidden>Open this page from inside Trimble Connect (Apps &amp; Capabilities) to test it.</p>
+
+    <h2>1. Find point cloud files</h2>
+    <div class="row">
+      <button id="btn-list" type="button" disabled>Get access and list files</button>
+      <span id="list-status" class="muted"></span>
+    </div>
+    <table id="files" hidden>
+      <thead><tr><th>Name</th><th>Size</th><th>Folder</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <h2>2. Load and draw</h2>
+    <p class="muted" id="load-status">Click a file above.</p>
+    <div class="stats" id="stats"></div>
+    <canvas id="plan" width="1000" height="640" hidden></canvas>
+
+    <h2>Event log</h2>
+    <ol id="log" class="log"></ol>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
