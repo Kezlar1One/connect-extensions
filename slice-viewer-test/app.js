@@ -325,3 +325,55 @@ async function start() {
   }
 }
 start();
+
+// ---------------------------------------------------------------- viewer probe (temporary)
+// Looks for a route from what the viewer shows (incl. Reality Capture clouds) to readable data.
+$("btn-probe").addEventListener("click", async () => {
+  const out = $("probe-out");
+  const lines = [];
+  const put = (k, v) => {
+    let t; try { t = typeof v === "string" ? v : JSON.stringify(v, null, 1); } catch (e) { t = String(v); }
+    if (t && t.length > 4000) t = t.slice(0, 4000) + " …(cut)";
+    lines.push(`## ${k}\n${t}`); out.textContent = lines.join("\n\n");
+  };
+  const tryCall = async (k, fn) => {
+    try { const v = await Promise.race([fn(), new Promise((_, r) => setTimeout(() => r(new Error("timeout 15 s")), 15000))]); put(k, v); return v; }
+    catch (e) { put(k, `ERROR ${e && e.message || e}`); return null; }
+  };
+  $("btn-probe").disabled = true;
+  out.textContent = "Probing…";
+  try {
+    await tryCall("project", () => API.project.getCurrentProject());
+    const all = await tryCall("viewer.getModels()", () => API.viewer.getModels());
+    await tryCall('viewer.getModels("loaded")', () => API.viewer.getModels("loaded"));
+    const pcs = await tryCall("viewer.getPointClouds()", () => API.viewer.getPointClouds());
+    await tryCall("viewer.getTrimbimModels()", () => API.viewer.getTrimbimModels());
+    await tryCall("viewer.getSettings()", () => API.viewer.getSettings());
+    for (const m of (all || []).slice(0, 10)) {
+      const id = m && (m.id || m.modelId);
+      if (id) await tryCall(`viewer.getLoadedModel(${id})`, () => API.viewer.getLoadedModel(id));
+    }
+    // If any point cloud comes with a URL, see whether we can read it.
+    for (const pc of (pcs || []).slice(0, 5)) {
+      if (!pc || !pc.url) continue;
+      for (const auth of [false, true]) {
+        await tryCall(`fetch ${auth ? "with" : "without"} token: ${pc.url}`, async () => {
+          if (auth) await getToken();
+          const r = await fetch(pc.url, auth ? { headers: { Authorization: `Bearer ${token}` } } : {});
+          const ct = r.headers.get("content-type") || "";
+          let body = "";
+          if (/json|text|xml/i.test(ct) || !ct) body = (await r.text()).slice(0, 1500);
+          else body = `${(await r.arrayBuffer()).byteLength} bytes (binary)`;
+          return `status ${r.status}, type ${ct}\n${body}`;
+        });
+      }
+    }
+    log("viewer probe done – use Copy result and paste it to Claude");
+  } finally {
+    $("btn-probe").disabled = false;
+  }
+});
+$("btn-probe-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("probe-out").textContent); log("probe result copied"); }
+  catch (e) { log("copy failed – select the text in the box and copy it by hand"); }
+});
