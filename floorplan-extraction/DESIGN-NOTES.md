@@ -283,6 +283,18 @@ only points inside the box, or use a pre-cut slice file; then run extraction in 
 - Panel flow: cutting box → "Find LAS files" → choose file → "Cut slice & extract" →
   progress (bytes, points in box, rate, time left) → lines drawn over the scan.
 
+## Notes from first live tests (2026-12-09)
+- Slice.las live: read 10.4 MB in 1.2 s, kept 373k points in the box, extraction ~1 s.
+- Viewer class visibility (Reality Capture classification: 200 other/outside, 201 floor,
+  202 wall, 203 ceiling, 204 columns, 205 beams, 206 doors, 207 noise, 208 pipes, …,
+  211 temporary) does NOT affect the extension: it streams the original LAS from Explorer.
+  The RC classification probably lives in RC's copy, not the Explorer file (Slice.las was
+  all class 1). If a classified LAS can be exported, add a class filter to the stream
+  (format 6–10: class byte at offset 16; formats 0–5: byte 15 & 0x1F, so codes ≥ 32 need
+  LAS 1.4 formats 6+).
+- To check: whether the cutting box needs "Done"/confirming in the viewer – the extension
+  receives every update while dragging and uses the latest box shown in the panel.
+
 ## LATER PROBLEM – how users add hints and make manual edits in Connect
 Needs thinking through before building the extension UI:
 - How to draw "wall here" lines and "ignore" zones over the slice in the 3D Viewer
