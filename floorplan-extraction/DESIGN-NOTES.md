@@ -3,6 +3,9 @@
 Status: concept only, no prototype yet. Last updated 2026-12-09.
 
 ## NEXT SESSION (agreed 2026-12-09)
+0. **Reality Capture tiles as a source** in the slice viewer: read only the Potree tiles that
+   overlap the cutting box (see "Reality Capture tiles"), then extract. Remove the viewer
+   probe once this works.
 1. Back to the **core wall-finding logic** and improve it.
 2. Then decide **scope for user review**: whether and how users confirm or edit proposed /
    uncertain sections (ties to parked item 2).
