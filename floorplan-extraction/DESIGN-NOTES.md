@@ -24,6 +24,11 @@ Status: concept only, no prototype yet. Last updated 2026-12-08.
 10. **Reality Capture API** – waiting on Trimble (read points/tiles inside a box).
 11. **Cutting box "Done"** – check whether confirming the box in the viewer matters.
 12. **Export** – DXF download / save back to Connect (not built yet).
+13. **Connect may load/refresh more slowly with the custom extensions** (user observation,
+    2026-12-09). Check: how many test extensions are enabled (Hello World, Slice loader test,
+    Slice viewer test), whether each loads at page start, what each pulls in on load
+    (Workspace API script, extract/LAS/LAZ code; laz-perf loads only on first LAZ use), and
+    compare load times with them disabled.
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
