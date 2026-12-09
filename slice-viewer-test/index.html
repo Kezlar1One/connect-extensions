@@ -29,8 +29,12 @@
        Nudge it slightly so the extension hears about it.</p>
     <dl id="box"><dt>Waiting for a cutting box…</dt></dl>
 
-    <h2>2. Picked point</h2>
-    <p class="muted small">Click on the scan (for example a wall corner).</p>
+    <h2>2. Pick a point</h2>
+    <div class="row">
+      <button id="btn-pick" type="button" disabled>Pick point</button>
+      <button id="btn-top" type="button" class="secondary" disabled>Top view</button>
+    </div>
+    <p id="pick-hint" class="muted small">Press "Pick point", then click once on the scan.</p>
     <dl id="pick"><dt>Nothing picked yet</dt></dl>
 
     <h2>3. Draw slice result over the scan</h2>
@@ -38,6 +42,11 @@
     <div class="row">
       <button id="btn-draw" type="button" disabled>Draw lines</button>
       <button id="btn-clear" type="button" class="secondary" disabled>Clear lines</button>
+    </div>
+    <h2>4. Markup test at picked point</h2>
+    <p class="muted small">Draws a 2 m red line, a point and a text label at the picked point, then reads the markups back.</p>
+    <div class="row">
+      <button id="btn-test" type="button" disabled>Test markups</button>
     </div>
     <p id="draw-status" class="muted small"></p>
 

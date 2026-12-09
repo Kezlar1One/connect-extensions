@@ -7,6 +7,8 @@ const $ = (id) => document.getElementById(id);
 let API = null;
 let drawnIds = [];
 let currentBox = null;   // last cutting box (mm, position = centre)
+let pickMode = false;
+let lastPick = null;
 
 function log(msg) {
   const li = document.createElement("li");
@@ -53,7 +55,13 @@ function showBox(update) {
 
 // ---------------------------------------------------------------- picked point
 function showPick(d) {
-  if (!d || !d.position) return;
+  if (!pickMode || !d || !d.position) return;
+  pickMode = false;
+  lastPick = d;
+  $("btn-pick").textContent = "Pick point";
+  $("btn-pick").disabled = false;
+  $("pick-hint").textContent = "Picked. Press \"Pick point\" to pick again.";
+  $("btn-test").disabled = false;
   const p = d.position;
   fill("pick", [
     ["Position (raw)", `${p.x.toFixed(3)}, ${p.y.toFixed(3)}, ${p.z.toFixed(3)}`],
@@ -96,6 +104,8 @@ $("btn-draw").addEventListener("click", async () => {
     log(`ERROR drawing: ${e.message || e}`);
   } finally {
     $("btn-draw").disabled = false;
+    $("btn-pick").disabled = false;
+    $("btn-top").disabled = false;
   }
 });
 
@@ -108,6 +118,48 @@ $("btn-clear").addEventListener("click", async () => {
   } catch (e) {
     log(`ERROR clearing: ${e.message || e}`);
   }
+});
+
+
+$("btn-pick").addEventListener("click", () => {
+  pickMode = true;
+  $("btn-pick").textContent = "Click on the scan…";
+  $("btn-pick").disabled = true;
+  $("pick-hint").textContent = "Waiting for one click on the scan.";
+});
+
+$("btn-top").addEventListener("click", async () => {
+  try {
+    await API.viewer.setCamera("top", { animationTime: 300 });
+    log("camera: top view");
+  } catch (e) { log(`ERROR top view: ${e.message || e}`); }
+});
+
+$("btn-test").addEventListener("click", async () => {
+  if (!lastPick) return;
+  const p = lastPick.position;
+  // picks come in metres, markups take millimetres
+  const at = (dx, dy) => ({
+    positionX: (p.x + dx) * 1000, positionY: (p.y + dy) * 1000, positionZ: p.z * 1000,
+    modelId: lastPick.modelId, objectId: lastPick.objectRuntimeId, type: "point",
+  });
+  const red = { r: 230, g: 30, b: 30, a: 255 };
+  try {
+    const l = await API.markup.addLineMarkups([{ start: at(0, 0), end: at(2, 0), color: red }]);
+    log(`test line: ${JSON.stringify(l)}`);
+  } catch (e) { log(`ERROR test line: ${e.message || e}`); }
+  try {
+    const pt = await API.markup.addSinglePointMarkups([{ start: at(0, 0), color: red }]);
+    log(`test point: ${JSON.stringify(pt)}`);
+  } catch (e) { log(`ERROR test point: ${e.message || e}`); }
+  try {
+    const t = await API.markup.addTextMarkup([{ start: at(0, 0), end: at(0.5, 0.5), text: "TEST", color: red }]);
+    log(`test text: ${JSON.stringify(t)}`);
+  } catch (e) { log(`ERROR test text: ${e.message || e}`); }
+  try {
+    const all = await API.markup.getLineMarkups();
+    log(`viewer holds ${all.length} line markups; first: ${JSON.stringify(all[0] || null).slice(0, 300)}`);
+  } catch (e) { log(`ERROR reading markups: ${e.message || e}`); }
 });
 
 // ---------------------------------------------------------------- Connect
@@ -131,6 +183,8 @@ async function start() {
     setStatus("Connected", "ok");
     log("Connected to the 3D Viewer");
     $("btn-draw").disabled = false;
+    $("btn-pick").disabled = false;
+    $("btn-top").disabled = false;
     try {
       const host = await API.extension.getHost();
       log(`host: ${JSON.stringify(host)}`);
