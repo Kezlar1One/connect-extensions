@@ -37,6 +37,10 @@ Status: concept only, no prototype yet. Last updated 2026-12-09.
     compare load times with them disabled.
 14. **Before release: hide the event log** in the extension panel (keep it available for
     troubleshooting, e.g. behind a "details" toggle, but not shown by default).
+15. **Uploads from TBC / TRW** – check which file format Trimble Business Center and Trimble
+    RealWorks produce when publishing a point cloud to Connect from inside the software (LAS,
+    LAZ, RWP, TZF, E57…?), and whether the extension still finds, streams and extracts it
+    correctly (2026-12-09).
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
