@@ -353,20 +353,31 @@ $("btn-probe").addEventListener("click", async () => {
       const id = m && (m.id || m.modelId);
       if (id) await tryCall(`viewer.getLoadedModel(${id})`, () => API.viewer.getLoadedModel(id));
     }
-    // If any point cloud comes with a URL, see whether we can read it.
-    for (const pc of (pcs || []).slice(0, 5)) {
+    // Reality Capture clouds come as Potree 1.x tilesets: cloud.js (JSON metadata) + octree files.
+    const hex = (buf, n = 64) => Array.from(new Uint8Array(buf).slice(0, n)).map((b) => b.toString(16).padStart(2, "0")).join(" ");
+    for (const pc of (pcs || []).slice(0, 3)) {
       if (!pc || !pc.url) continue;
-      for (const auth of [false, true]) {
-        await tryCall(`fetch ${auth ? "with" : "without"} token: ${pc.url}`, async () => {
-          if (auth) await getToken();
-          const r = await fetch(pc.url, auth ? { headers: { Authorization: `Bearer ${token}` } } : {});
-          const ct = r.headers.get("content-type") || "";
-          let body = "";
-          if (/json|text|xml/i.test(ct) || !ct) body = (await r.text()).slice(0, 1500);
-          else body = `${(await r.arrayBuffer()).byteLength} bytes (binary)`;
-          return `status ${r.status}, type ${ct}\n${body}`;
+      const u = new URL(pc.url);
+      const dir = u.pathname.replace(/[^/]*$/, "");
+      const at = (rel) => `${u.origin}${dir}${rel}${u.search}`;
+      let meta = null;
+      await tryCall(`cloud.js for ${pc.id}`, async () => {
+        const r = await fetch(pc.url);
+        const text = await r.text();
+        try { meta = JSON.parse(text); } catch (e) { /* not JSON */ }
+        return `status ${r.status}\n${text}`;
+      });
+      const octree = (meta && meta.octreeDir) || "data";
+      const laz = meta && (meta.pointAttributes === "LAZ" || meta.pointAttributes === "LAS");
+      const ext = meta && meta.pointAttributes === "LAZ" ? "laz" : meta && meta.pointAttributes === "LAS" ? "las" : "bin";
+      for (const rel of [`${octree}/r/r.hrc`, `${octree}/r/r.${ext}`, `${octree}/r/r0.${ext}`, `${octree}/r/r00.${ext}`, `${octree}/r/r0/r00.${ext}`]) {
+        await tryCall(`fetch ${rel}`, async () => {
+          const r = await fetch(at(rel));
+          const b = await r.arrayBuffer();
+          return `status ${r.status}, ${b.byteLength} bytes, first bytes: ${hex(b)}`;
         });
       }
+      put("note", `pointAttributes=${JSON.stringify(meta && meta.pointAttributes)}, compressed=${laz}`);
     }
     log("viewer probe done – use Copy result and paste it to Claude");
   } finally {
