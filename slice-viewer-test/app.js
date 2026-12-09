@@ -10,6 +10,7 @@ let files = [];
 let drawnIds = [];
 let pickMode = false;
 let abort = null;
+let lastCut = null;             // { xy, z } of the last slice, for download
 
 function log(msg) {
   const li = document.createElement("li");
@@ -191,6 +192,8 @@ $("btn-run").addEventListener("click", async () => {
     }, abort.signal);
     const t1 = performance.now();
     const nKept = cut.xy.length / 2;
+    lastCut = { xy: cut.xy, z: cut.z };
+    $("btn-save").disabled = nKept === 0;
     log(`read ${cut.pointsRead.toLocaleString()} points (${fmtBytes(cut.bytesRead)}) in ${((t1 - t0) / 1000).toFixed(1)} s; kept ${nKept.toLocaleString()}`);
     if (nKept < 100) throw new Error(`only ${nKept} points inside the cutting box – check the box covers the scan.`);
     $("run-status").textContent = `Extracting walls from ${nKept.toLocaleString()} points…`;
@@ -224,6 +227,46 @@ $("btn-run").addEventListener("click", async () => {
 });
 $("btn-cancel").addEventListener("click", () => { if (abort) abort.abort(); });
 $("btn-clear").addEventListener("click", async () => { await clearLines(); log("lines cleared"); });
+
+
+// ---------------------------------------------------------------- download the slice as LAS 1.2
+function writeLas(xy, z) {
+  const n = xy.length / 2, hdr = 227, rec = 20;
+  let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const x = xy[2 * i], y = xy[2 * i + 1], zz = z[i];
+    if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (zz < minZ) minZ = zz; if (zz > maxZ) maxZ = zz;
+  }
+  const buf = new ArrayBuffer(hdr + n * rec), dv = new DataView(buf), u8 = new Uint8Array(buf);
+  "LASF".split("").forEach((ch, k) => u8[k] = ch.charCodeAt(0));
+  dv.setUint8(24, 1); dv.setUint8(25, 2);
+  const sw = "Slice viewer test"; for (let k = 0; k < sw.length; k++) u8[58 + k] = sw.charCodeAt(k);
+  dv.setUint16(94, hdr, true); dv.setUint32(96, hdr, true); dv.setUint32(100, 0, true);
+  dv.setUint8(104, 0); dv.setUint16(105, rec, true); dv.setUint32(107, n, true); dv.setUint32(111, n, true);
+  const sc = 0.0001, ox = Math.floor(minX), oy = Math.floor(minY), oz = Math.floor(minZ);
+  dv.setFloat64(131, sc, true); dv.setFloat64(139, sc, true); dv.setFloat64(147, sc, true);
+  dv.setFloat64(155, ox, true); dv.setFloat64(163, oy, true); dv.setFloat64(171, oz, true);
+  dv.setFloat64(179, maxX, true); dv.setFloat64(187, minX, true); dv.setFloat64(195, maxY, true);
+  dv.setFloat64(203, minY, true); dv.setFloat64(211, maxZ, true); dv.setFloat64(219, minZ, true);
+  for (let i = 0, p = hdr; i < n; i++, p += rec) {
+    dv.setInt32(p, Math.round((xy[2 * i] - ox) / sc), true);
+    dv.setInt32(p + 4, Math.round((xy[2 * i + 1] - oy) / sc), true);
+    dv.setInt32(p + 8, Math.round((z[i] - oz) / sc), true);
+    dv.setUint8(p + 15, 1);
+  }
+  return buf;
+}
+$("btn-save").addEventListener("click", () => {
+  if (!lastCut) return;
+  const blob = new Blob([writeLas(lastCut.xy, lastCut.z)], { type: "application/octet-stream" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "slice-from-box.las";
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  log(`saved slice-from-box.las (${(lastCut.xy.length / 2).toLocaleString()} points)`);
+});
 
 // ---------------------------------------------------------------- pick + top view
 function showPick(d) {
