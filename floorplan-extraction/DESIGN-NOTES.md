@@ -162,6 +162,22 @@ are dropped (skirting, slight registration doubling). Strength = raw point count
 (not downsampled, which hides density). Slice 3 example: face at 40 mm with ~80 points
 next to one with ~4,700. Slice 1 precision 85.5% → 86.7%.
 
+## Door-height slice (doorheight.las, same building as slice 3, Z ≈ 0.60–0.70)
+- Mirror walls (bottom rooms) are visible at this height without hints – mirrors sit higher.
+- More furniture occlusion: the big room's walls are patchier than at 1.0 m.
+- Bug fixed: step returns paired walls of different rooms (false rectangles). Now rejected
+  if another parallel wall lies between, if the return/fill pieces cross a wall, or if a step
+  was already proposed there.
+- Cross-check of the 5 doorway-sized gaps against the 1.0 m slice:
+  - 2 are open at both heights → consistent with real doors (one shows on both wall faces).
+  - 1 is solid wall at 1.0 m → not a door (low-level occlusion).
+  - 1 is partly open at 1.0 m → unclear.
+- 7 m of wall was found only at 0.65 m.
+IDEA (next): multi-height slices. Use 2–3 slices (e.g. 0.65 m and 1.0 m, set by the slice
+step) and merge: a face seen at any height counts; a doorway must be open at every height
+and on both faces of the wall; walls hidden by furniture or mirrors at one height are filled
+from another.
+
 ## LATER PROBLEM – how users add hints and make manual edits in Connect
 Needs thinking through before building the extension UI:
 - How to draw "wall here" lines and "ignore" zones over the slice in the 3D Viewer

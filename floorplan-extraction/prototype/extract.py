@@ -675,6 +675,28 @@ def extract(P, prm: Params, hints=None):
         if any(s.kind in ("fitted", "isolated") and point_seg_distance(mid, s.p0, s.p1) < 0.10 for s in segs):
             free[(wi, key)] = free[(wj, key2)] = False
             continue
+        # not a step if another parallel wall sits between the two faces at the return position
+        lo, hi = sorted([o_end, o2])
+        between = any(u.family == w.family and k not in (wi, wj)
+                      and lo + 0.03 < float(np.median(u.geom_o)) < hi - 0.03
+                      and u.geom_t[0] - 0.1 <= tm <= u.geom_t[-1] + 0.1
+                      for k, u in enumerate(walls))
+        # ...or if the return / fill-in pieces would cut through a wall
+        def crosses(q0, q1):
+            for o_ in segs:
+                if o_.kind not in ("fitted", "isolated", "assumed"):
+                    continue
+                X_ = line_intersection(q0, q1, o_.p0, o_.p1)
+                if X_ is None:
+                    continue
+                if (point_seg_distance(X_, q0, q1) < 1e-6 and point_seg_distance(X_, o_.p0, o_.p1) < 1e-6
+                        and min(np.hypot(*(X_ - q0)), np.hypot(*(X_ - q1))) > 0.05):
+                    return True
+            return False
+        # ...or if a step return was already proposed right here
+        near_dup = any("step return" in q.note and point_seg_distance(mid, q.p0, q.p1) < 0.3 for q in proposals + segs)
+        if between or near_dup or crosses(*pr) or crosses(*pa) or crosses(*pb):
+            continue
         small = step <= prm.assume_gap and abs(along) <= prm.assume_gap
         kind = "assumed" if small else "proposed"
         g = -1
