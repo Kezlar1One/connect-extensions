@@ -29,6 +29,8 @@ Status: concept only, no prototype yet. Last updated 2026-12-08.
     Slice viewer test), whether each loads at page start, what each pulls in on load
     (Workspace API script, extract/LAS/LAZ code; laz-perf loads only on first LAZ use), and
     compare load times with them disabled.
+14. **Before release: hide the event log** in the extension panel (keep it available for
+    troubleshooting, e.g. behind a "details" toggle, but not shown by default).
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
