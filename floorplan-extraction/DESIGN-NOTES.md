@@ -252,6 +252,15 @@ corner 0.30 m, proposal reach (0.6–1.5 m, 15% of wall), wall-hung object 15–
 Question to user: the 1.4 m section of corridor face at y≈−0.71 (x −2.2 to −0.8), 40–60 mm
 proud of the faces either side, is classed as a wall-hung object. Object or wall?
 
+## Data route PROVEN (2026-12-09) – slice-loader-test extension
+Inside Connect, with no Reality Capture API: Workspace API token → public /regions
+(project location "australia" → https://app32.connect.trimble.com/tc/api/2.0) →
+/projects/{id} rootId → /folders/{id}/items → /files/fs/{id}/downloadurl → fetch (CORS ok)
+→ parse LAS in the browser → plan drawn. Slice.las (10.4 MB, 545,943 pts): download 1.7 s,
+parse 0.01 s.
+The project also holds LowerFloorSubset.las (2.3 GB) – candidate for slicing inside the
+extension by streaming the file and keeping only points in the chosen height band.
+
 ## LATER PROBLEM – how users add hints and make manual edits in Connect
 Needs thinking through before building the extension UI:
 - How to draw "wall here" lines and "ignore" zones over the slice in the 3D Viewer
