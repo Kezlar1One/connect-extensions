@@ -305,6 +305,17 @@ Preferred routes: (1) LAZ support (5–10× fewer bytes to stream; decode chunk 
 (2) pre-cut slices (already work for any .las). COPC only if those fail. Also useful:
 save a cut slice back to the project for reuse. RC API remains the ideal (tiles in box).
 
+## LAZ support (2026-12-09)
+- `slice-viewer-test/lazstream.js`: reads the header and the LAZ chunk table with two small
+  range requests, then streams the point data and decompresses chunk by chunk with laz-perf
+  (vendored, Apache-2.0), keeping only points in the box. The chunk table decoder is a port
+  of LASzip's arithmetic decoder / integer compressor.
+- Verified: chunk tables identical to lazrs; decoded/kept points identical to laspy, on a LAZ
+  copy of Slice.las and on the user's OBJECT2.laz (LAS 1.2, format 2).
+- Speed: ~1.2 M points/s decoding (Node, one core) → ~110 s for the 126 M point scan;
+  decoding, not streaming, is the limit. Next: decode chunks in parallel with web workers.
+- Needs Connect's download links to honour HTTP Range requests (to be confirmed live).
+
 ## UI principle (user)
 Use Connect's own tools for view management (cutting box, camera presets, visibility)
 rather than duplicating them in the extension panel.

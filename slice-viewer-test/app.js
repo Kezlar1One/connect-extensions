@@ -92,7 +92,7 @@ async function listLas(rootId) {
     folders++;
     for (const it of await tc(`/folders/${id}/items`)) {
       if (String(it.type || "").toUpperCase() === "FOLDER") queue.push({ id: it.id, path: `${path}${it.name}/` });
-      else if (/\.las$/i.test(it.name || "")) found.push({ ...it, folder: path });
+      else if (/\.la[sz]$/i.test(it.name || "")) found.push({ ...it, folder: path });
     }
   }
   return found;
@@ -116,8 +116,8 @@ $("btn-files").addEventListener("click", async () => {
       sel.append(o);
     }
     sel.hidden = files.length === 0;
-    $("file-status").textContent = files.length ? `${files.length} file(s) found.` : "No .las files found in this project.";
-    log(`found ${files.length} LAS file(s) via ${apiBase}`);
+    $("file-status").textContent = files.length ? `${files.length} file(s) found.` : "No .las or .laz files found in this project.";
+    log(`found ${files.length} point cloud file(s) via ${apiBase}`);
     updateRunButton();
   } catch (e) {
     $("file-status").textContent = `Error: ${e.message}`;
@@ -127,6 +127,24 @@ $("btn-files").addEventListener("click", async () => {
   }
 });
 $("file").addEventListener("change", updateRunButton);
+
+// ---------------------------------------------------------------- LAZ decoder (loaded on first use)
+let lazPerfPromise = null;
+function loadLazPerf() {
+  if (!lazPerfPromise) {
+    lazPerfPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "vendor/laz-perf.js";
+      s.onload = () => {
+        const base = new URL("vendor/", location.href).href;
+        createLazPerf({ locateFile: (f) => base + f }).then(resolve, reject);
+      };
+      s.onerror = () => reject(new Error("Could not load the LAZ decoder."));
+      document.head.append(s);
+    });
+  }
+  return lazPerfPromise;
+}
 
 // ---------------------------------------------------------------- cut + extract + draw
 const COLOURS = {
@@ -176,10 +194,9 @@ $("btn-run").addEventListener("click", async () => {
     $("run-status").textContent = `Getting download link for ${f.name}…`;
     const dl = await tc(`/files/fs/${f.id}/downloadurl`);
     const url = dl.url || dl.downloadUrl || dl;
-    const res = await fetch(url, { signal: abort.signal });
-    if (!res.ok) throw new Error(`download failed: ${res.status} ${res.statusText}`);
-    const total = Number(res.headers.get("content-length")) || f.size || 0;
-    const cut = await LasStream.streamLasBox(res, box, (p) => {
+    const isLaz = /\.laz$/i.test(f.name);
+    let total = f.size || 0;
+    const progress = (p) => {
       const frac = total ? p.bytesRead / total : 0;
       $("progress").value = frac;
       const secs = (performance.now() - t0) / 1000;
@@ -188,12 +205,23 @@ $("btn-run").addEventListener("click", async () => {
       $("run-status").textContent =
         `Reading ${fmtBytes(p.bytesRead)} of ${fmtBytes(total)} (${(frac * 100).toFixed(0)}%) – ` +
         `${p.kept.toLocaleString()} points in the box – ${fmtBytes(rate)}/s` + (eta > 1 && !p.done ? `, about ${Math.ceil(eta)} s left` : "");
-    }, abort.signal);
+    };
+    let cut;
+    if (isLaz) {
+      $("run-status").textContent = "Loading the LAZ decoder…";
+      const lazPerf = await loadLazPerf();
+      cut = await LazStream.streamLazBox(url, box, (p) => { if (p.total) total = p.total; progress(p); }, abort.signal, lazPerf);
+    } else {
+      const res = await fetch(url, { signal: abort.signal });
+      if (!res.ok) throw new Error(`download failed: ${res.status} ${res.statusText}`);
+      total = Number(res.headers.get("content-length")) || total;
+      cut = await LasStream.streamLasBox(res, box, progress, abort.signal);
+    }
     const t1 = performance.now();
     const nKept = cut.xy.length / 2;
     lastCut = { xy: cut.xy, z: cut.z };
     $("btn-save").disabled = nKept === 0;
-    log(`read ${cut.pointsRead.toLocaleString()} points (${fmtBytes(cut.bytesRead)}) in ${((t1 - t0) / 1000).toFixed(1)} s; kept ${nKept.toLocaleString()}`);
+    log(`${isLaz ? "LAZ" : "LAS"}: read ${cut.pointsRead.toLocaleString()} points (${fmtBytes(cut.bytesRead)}) in ${((t1 - t0) / 1000).toFixed(1)} s; kept ${nKept.toLocaleString()}`);
     if (nKept < 100) throw new Error(`only ${nKept} points inside the cutting box – check the box covers the scan.`);
     $("run-status").textContent = `Extracting walls from ${nKept.toLocaleString()} points…`;
     await new Promise((r) => setTimeout(r, 30));   // let the UI update

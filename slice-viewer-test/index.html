@@ -21,6 +21,7 @@
   </style>
   <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
   <script src="lasstream.js"></script>
+  <script src="lazstream.js"></script>
   <script src="extract.js"></script>
 </head>
 <body>
@@ -37,10 +38,10 @@
 
     <h2>2. Point cloud file</h2>
     <div class="row">
-      <button id="btn-files" type="button" disabled>Find LAS files</button>
+      <button id="btn-files" type="button" disabled>Find point cloud files</button>
       <select id="file" hidden></select>
     </div>
-    <p id="file-status" class="muted small">Lists .las files in this project (plain LAS; LAZ not yet).</p>
+    <p id="file-status" class="muted small">Lists .las and .laz files in this project.</p>
 
     <h2>3. Cut slice and extract walls</h2>
     <div class="row">
