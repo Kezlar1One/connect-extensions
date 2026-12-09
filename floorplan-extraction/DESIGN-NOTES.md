@@ -299,6 +299,12 @@ only points inside the box, or use a pre-cut slice file; then run extraction in 
 - To check: whether the cutting box needs "Done"/confirming in the viewer – the extension
   receives every update while dragging and uses the latest box shown in the panel.
 
+## Large scans (user decision 2026-12-09)
+Plain LAS must be streamed in full (no spatial order): 20 GB ≈ 10 min at ~33 MB/s.
+Preferred routes: (1) LAZ support (5–10× fewer bytes to stream; decode chunk by chunk),
+(2) pre-cut slices (already work for any .las). COPC only if those fail. Also useful:
+save a cut slice back to the project for reuse. RC API remains the ideal (tiles in box).
+
 ## UI principle (user)
 Use Connect's own tools for view management (cutting box, camera presets, visibility)
 rather than duplicating them in the extension panel.
