@@ -98,6 +98,42 @@ Refinements to try next:
 4. Furniture: lines attached to a wall but not forming room boundaries (bench case).
 5. Option for which faces to keep (e.g. hide exterior faces) – user preference.
 
+## Prototype v2 (2026-12-09)
+Run: `python extract.py Slice.las --out result --walls straight|realistic --angles exact|best|ortho`
+
+Decisions from user:
+- Keep both options open: **straight walls** (one line per wall face) and **realistic walls**
+  (multi-segment line following bows/kinks). Angle mode applies to straight walls.
+- **Very small gaps and corners are assumed automatically** and marked as such (layer
+  FP-ASSUMED), not left for confirmation. Defaults: gaps ≤ 0.30 m, corner/T extensions ≤ 0.30 m.
+  Larger: proposals (gaps ≤ 1.5 m, corners ≤ 0.6 m); 0.7–1.0 m gaps tagged doorway, left open.
+- Furniture: leave for now. Connect's AI classification may handle it – test later.
+
+Changes from v1:
+- Pieces of one wall face are grouped and share one fit, so no small steps along long walls.
+  Pieces offset by more than 15 mm (step_tol) are treated as different walls (a step).
+- Realistic mode: robust profile → Douglas–Peucker bend candidates (bow_tol 15 mm, ≥0.4 m
+  apart) → continuous least-squares piecewise fit → bends kept only if they improve the
+  90th-percentile fit by ≥ 2 mm.
+- DXF layers: FP-FITTED, FP-ASSUMED, FP-PROPOSED, FP-DOORWAY-GAP, FP-CHECK (isolated).
+
+Results on Slice.las (straight walls, best-fit angles): 56 walls, 20 gaps + 34 corners
+assumed (6.7 m of assumed line), 19 proposals to review (was 34), 4 doorway gaps; recall
+96%, precision 86%, median 5 mm from manual. Realistic mode: 5 walls get one bend each.
+
+Finding: on the 6.7 m exterior wall the points form bands 10–20 mm apart, about 0.5–1 m
+long, which looks like registration offsets between scan setups rather than a bowed wall.
+Realistic mode follows whatever the scan shows, including registration error. Worth a
+"registration warning" when a face shows banding like this.
+
+## Classification (parked – do not spend time yet)
+- Trimble announced "One-Click AI Indoor Classification" in Connect (Nov 2026): classes
+  include floors, walls, pipes, temporary structures. No accuracy data published.
+- TBC's indoor classifier has Floor, Grated floor, Wall (vertical only), Ceiling, and no
+  furniture class.
+- Test later: run it on the full scan, export the slice with classes, and measure how
+  many points on our fitted lines are labelled Wall vs how many furniture points are.
+
 ## Sample data findings (Slice.las vs manuallinework.dxf)
 - 546k points, 100 mm band at Z ≈ 0.50–0.60, building ≈ 18 × 11 m, local coordinates.
 - Wall face scatter ≈ ±9 mm typical, up to ±20 mm where scans are slightly mis-registered.

@@ -1,25 +1,35 @@
-"""Floorplan face extraction – prototype (Python, for tuning the logic).
+"""Floorplan face extraction – prototype v2 (Python, for tuning the logic).
 
 Input : a horizontal point cloud slice (LAS).
-Output: wall-face linework (DXF) with layers for fitted lines and proposals, plus a JSON report.
+Output: wall-face linework (DXF) on layers by how each line was produced, plus a JSON report.
+
+Two independent options control the result:
+  --walls straight   each wall face is one straight line (pieces of a wall share that line)
+  --walls realistic  each wall face follows the scan as a multi-segment line where it bows or kinks
+  --angles exact|best|ortho   (straight walls only) keep fitted angles / snap near-grid / force grid
+
+Line types in the output:
+  fitted    – drawn on scan points
+  assumed   – small gaps and corner closures filled automatically (marked, not hidden)
+  proposed  – larger gaps / corner extensions the user must confirm
+  doorway   – doorway-sized gaps, left open
+  isolated  – fitted lines connected to nothing (check: furniture?)
 
 Pipeline
-  1. Downsample to a fine grid and compute each point's local direction (PCA).
-  2. Find the building's main direction from the linear points.
-  3. Group linear points into the two main families (0° and 90°) and an off-grid family.
-  4. Within each family, find wall-face lines by clustering perpendicular offsets,
-     then split each line into runs wherever the gap is larger than the auto-bridge limit.
-  5. Drop clutter (short, unconnected runs) and off-grid stubs (open doors etc.).
-  6. Fit each run according to the trueness mode.
-  7. Join corners and T-junctions that nearly meet (auto) and propose the rest.
-  8. Propose bridges for collinear gaps larger than the auto limit (never auto-close doors).
+  1. Downsample; local direction at two scales; building main direction.
+  2. Split points into 0°/90° families (and an off-grid family).
+  3. Per family, find wall-face offsets (histogram peaks); along each, split points into
+     pieces at any real gap; group neighbouring pieces into walls.
+  4. Fit each wall: one line (straight) or a simplified profile (realistic).
+  5. Lay out each wall: covered parts = fitted; gaps = assumed / proposed / doorway.
+  6. Join wall ends to corners and T-junctions: small = assumed, larger = proposed.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import math
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, asdict, field
 
 import laspy
 import numpy as np
@@ -30,45 +40,65 @@ from scipy.signal import find_peaks
 # ---------------------------------------------------------------- parameters
 @dataclass
 class Params:
-    voxel: float = 0.01            # m, downsample grid
-    pca_radius: float = 0.06       # m, neighbourhood for local direction (fine scale)
-    pca_radius_coarse: float = 0.15  # m, second, larger neighbourhood for thick/noisy faces
-    linearity_min: float = 0.90    # 0..1, how line-like a neighbourhood must be (off-grid lines)
-    linearity_min_grid: float = 0.60  # looser test for points already aligned with the grid
-    family_tol_deg: float = 10.0   # local direction within this of 0/90 -> that family
-    offset_bin: float = 0.005      # m, histogram bin for perpendicular offsets
-    offset_band: float = 0.025     # m, points within this of a peak belong to it
-    peak_min_pts: int = 20         # min points supporting a wall-face line
-    run_break: float = 0.05        # m, gap that splits a run (below = continuous)
-    auto_gap: float = 0.30         # m, gaps up to this are bridged automatically
-    propose_gap: float = 1.50      # m, gaps up to this become proposals
-    door_gap: tuple = (0.70, 1.00) # m, proposed gaps in this range are flagged as doorways
-    min_run: float = 0.30          # m, runs shorter than this must connect to survive
-    connect_tol: float = 0.06      # m, "connects" = endpoint this close to another line
-    corner_auto: float = 0.15      # m, extend/trim to corner automatically within this
-    corner_propose: float = 0.60   # m, propose a corner connection within this
-    mode: str = "best"             # exact | best | ortho
-    snap_deg: float = 2.0          # best-fit mode: snap to grid within this
-    offgrid_min_len: float = 1.0   # m, off-grid lines shorter than this are ignored
-    offgrid_min_density: float = 40.0  # downsampled points per metre for an off-grid wall
+    # --- options
+    walls: str = "straight"        # straight | realistic
+    angles: str = "best"           # exact | best | ortho   (straight walls)
+    snap_deg: float = 2.0          # best: snap to grid when within this
+    bow_tol: float = 0.015         # m, realistic: add a bend where the face departs this much
+    min_bend_seg: float = 0.40     # m, realistic: shortest segment between bends
+    bend_gain: float = 0.002       # m, realistic: a bend must improve the fit (90th pct) by this much
+    # --- detection
+    voxel: float = 0.01
+    pca_radius: float = 0.06
+    pca_radius_coarse: float = 0.15
+    linearity_min: float = 0.90    # off-grid lines
+    linearity_min_grid: float = 0.60
+    family_tol_deg: float = 10.0
+    offset_bin: float = 0.005
+    offset_band: float = 0.025
+    peak_min_pts: int = 20
+    piece_break: float = 0.05      # m, a gap larger than this splits a face into pieces
+    piece_min_pts: int = 5
+    step_tol: float = 0.015        # m, neighbouring pieces offset by more than this are different walls
+    # --- assumptions
+    assume_gap: float = 0.30       # m, gaps up to this are filled automatically (marked assumed)
+    assume_corner: float = 0.30    # m, corner/T extensions up to this are made automatically
+    propose_gap: float = 1.50      # m, gaps up to this are proposed
+    propose_corner: float = 0.60   # m, corner extensions up to this are proposed
+    door_gap: tuple = (0.70, 1.00) # m, proposed gaps in this range are tagged doorway, left open
+    # --- clean-up
+    min_wall: float = 0.30         # m, walls shorter than this survive only if they connect
+    connect_tol: float = 0.06
+    offgrid_min_len: float = 1.0
+    offgrid_min_density: float = 40.0
 
 
 @dataclass
 class Seg:
     p0: np.ndarray
     p1: np.ndarray
-    kind: str = "fitted"           # fitted | proposed
-    note: str = ""
+    kind: str = "fitted"           # fitted | assumed | proposed | doorway | isolated
+    wall: int = -1
     family: str = ""
-    n_pts: int = 0
-    max_dev_mm: float = 0.0        # 95th percentile distance of its points from the line
-    bridged_m: float = 0.0         # length of small gaps bridged inside the run
-    angle_off_grid_deg: float = 0.0
-    group: int = -1                # proposals that belong to one review item share a group
+    note: str = ""
+    group: int = -1                # review item id for proposals
 
     @property
     def length(self):
         return float(np.hypot(*(self.p1 - self.p0)))
+
+
+@dataclass
+class Wall:
+    family: str
+    pieces: list                   # list of (t0, t1, n_pts)
+    geom_t: np.ndarray             # profile vertices along the wall (local frame)
+    geom_o: np.ndarray
+    n_pts: int
+    dev95_mm: float
+    angle_off_grid_deg: float
+    seg_ids: list = field(default_factory=list)
+    ends: dict = field(default_factory=dict)   # "start"/"end" -> (seg index, "p0"/"p1")
 
 
 # ---------------------------------------------------------------- helpers
@@ -79,8 +109,8 @@ def rot(theta):
 
 def voxel_downsample(P, size):
     keys = np.floor(P / size).astype(np.int64)
-    _, idx, counts = np.unique(keys, axis=0, return_index=True, return_counts=True)
-    return P[idx], counts
+    _, idx = np.unique(keys, axis=0, return_index=True)
+    return P[idx]
 
 
 def local_directions(P, radius):
@@ -102,38 +132,9 @@ def local_directions(P, radius):
 
 def dominant_direction(ang, lin, lin_min):
     m = (lin >= lin_min) & ~np.isnan(ang)
-    a4 = 4 * ang[m]  # 4x angle makes 0/90/180/270 coincide
+    a4 = 4 * ang[m]
     w = lin[m]
     return math.atan2((w * np.sin(a4)).sum(), (w * np.cos(a4)).sum()) / 4
-
-
-def fit_line(pts, fixed_angle=None):
-    """Return (centre, unit direction) for a set of points."""
-    c = pts.mean(0)
-    if fixed_angle is None:
-        Q = pts - c
-        w, v = np.linalg.eigh(Q.T @ Q)
-        d = v[:, 1]
-    else:
-        d = np.array([math.cos(fixed_angle), math.sin(fixed_angle)])
-        n = np.array([-d[1], d[0]])
-        c = c - n * ((pts - c) @ n).mean() + n * np.median((pts - c) @ n)
-    return c, d / np.linalg.norm(d)
-
-
-def seg_from_points(pts, angle, mode, snap_deg, family):
-    # exact fit first, to know how far off grid this face really is
-    c, d = fit_line(pts)
-    true_ang = math.atan2(d[1], d[0])
-    off = math.degrees(abs(((true_ang - angle) + math.pi / 2) % math.pi - math.pi / 2))
-    if mode == "ortho" or (mode == "best" and off <= snap_deg):
-        c, d = fit_line(pts, fixed_angle=angle)
-    t = (pts - c) @ d
-    n = np.array([-d[1], d[0]])
-    dev = np.abs((pts - c) @ n)
-    s = Seg(c + d * t.min(), c + d * t.max(), family=family, n_pts=len(pts),
-            max_dev_mm=float(np.percentile(dev, 95) * 1000), angle_off_grid_deg=off)
-    return s
 
 
 def line_intersection(a0, a1, b0, b1):
@@ -151,39 +152,131 @@ def point_seg_distance(p, a, b):
     return float(np.hypot(*(a + t * ab - p)))
 
 
-# ---------------------------------------------------------------- main steps
+def douglas_peucker(t, o, eps):
+    """Indices of vertices to keep so the polyline stays within eps of the profile."""
+    keep = np.zeros(len(t), bool)
+    keep[[0, -1]] = True
+    stack = [(0, len(t) - 1)]
+    while stack:
+        i, j = stack.pop()
+        if j <= i + 1:
+            continue
+        tt, oo = t[i:j + 1], o[i:j + 1]
+        lin = o[i] + (o[j] - o[i]) * (tt - t[i]) / max(t[j] - t[i], 1e-9)
+        k = int(np.argmax(np.abs(oo - lin)))
+        if abs(oo[k] - lin[k]) > eps:
+            keep[i + k] = True
+            stack += [(i, i + k), (i + k, j)]
+    return np.where(keep)[0]
+
+
+def piecewise_fit(t, o, knots, iters=2):
+    """Least-squares continuous piecewise-linear fit with bends at `knots`.
+    A straight line is the special case with two knots, so this never fits worse than it.
+    Outliers (beyond 3x the median absolute residual) are dropped and the fit repeated."""
+    n = len(knots)
+    B = np.stack([np.interp(t, knots, np.eye(n)[k]) for k in range(n)], axis=1)
+    use = np.ones(len(t), bool)
+    for _ in range(iters + 1):
+        coef, *_ = np.linalg.lstsq(B[use], o[use], rcond=None)
+        r = np.abs(o - B @ coef)
+        mad = np.median(r[use]) + 1e-6
+        use = r <= 3 * mad * 1.4826
+    return coef
+
+
+# ---------------------------------------------------------------- wall fitting
+def fit_wall(t, o, prm: Params):
+    """Return profile vertices (gt, go), dev95 (m) and true angle off grid (deg) for one wall."""
+    # true (exact) straight fit: o = a + b t
+    b, a = np.polyfit(t, o, 1)
+    off_deg = abs(math.degrees(math.atan(b)))
+    t0, t1 = float(t.min()), float(t.max())
+    if prm.walls == "straight":
+        if prm.angles == "ortho" or (prm.angles == "best" and off_deg <= prm.snap_deg):
+            b, a = 0.0, float(np.median(o))
+        gt = np.array([t0, t1])
+        go = a + b * gt
+    else:
+        # realistic: robust profile (median offset per 5 cm bin), simplified within bow_tol
+        edges = np.arange(t0, t1 + 0.05, 0.05)
+        idx = np.clip(np.digitize(t, edges) - 1, 0, len(edges) - 2)
+        bt, bo = [], []
+        for k in np.unique(idx):
+            m = idx == k
+            if m.sum() >= 3:
+                bt.append(float(np.median(t[m])))
+                bo.append(float(np.median(o[m])))
+        if len(bt) < 2:
+            gt = np.array([t0, t1])
+            go = a + b * gt
+        else:
+            bt, bo = np.array(bt), np.array(bo)
+            keep = douglas_peucker(bt, bo, prm.bow_tol)
+            # drop bends that make segments too short (keep the ends)
+            kept = [keep[0]]
+            for k in keep[1:-1]:
+                if bt[k] - bt[kept[-1]] >= prm.min_bend_seg and bt[keep[-1]] - bt[k] >= prm.min_bend_seg:
+                    kept.append(k)
+            kept.append(keep[-1])
+            knots = bt[kept].copy()
+            knots[0], knots[-1] = t0, t1
+            # keep a bend only if it improves the fit by at least `bend_gain`
+            def score(kn):
+                c = piecewise_fit(t, o, kn)
+                r = np.abs(o - np.interp(t, kn, c))
+                return float(np.percentile(r, 90))
+            changed = True
+            while changed and len(knots) > 2:
+                changed = False
+                base = score(knots)
+                gains = [score(np.delete(knots, k)) - base for k in range(1, len(knots) - 1)]
+                k = int(np.argmin(gains))
+                if gains[k] < prm.bend_gain:
+                    knots = np.delete(knots, k + 1)
+                    changed = True
+            gt = knots
+            go = piecewise_fit(t, o, knots)
+    dev = np.abs(o - np.interp(t, gt, go))
+    return gt, go, float(np.percentile(dev, 95)), off_deg
+
+
+def to_world(t, o, fam, R):
+    loc = np.c_[t, o] if fam == "H" else np.c_[o, t]
+    return loc @ R
+
+
+def wall_points_on_profile(wall, t_values, R):
+    o = np.interp(t_values, wall.geom_t, wall.geom_o)
+    return to_world(np.asarray(t_values, float), o, wall.family, R)
+
+
+# ---------------------------------------------------------------- main
 def extract(P, prm: Params):
     report = {}
-    D, _ = voxel_downsample(P, prm.voxel)
+    D = voxel_downsample(P, prm.voxel)
     ang, lin = local_directions(D, prm.pca_radius)
     ang_c, lin_c = local_directions(D, prm.pca_radius_coarse)
-    use_c = (lin_c > lin) | np.isnan(ang)          # take whichever scale looks more line-like
+    use_c = (lin_c > lin) | np.isnan(ang)
     ang = np.where(use_c, ang_c, ang)
     lin = np.where(use_c, lin_c, lin)
     theta = dominant_direction(ang, lin, prm.linearity_min)
     report["main_direction_deg"] = round(math.degrees(theta), 3)
 
-    # work in a frame where the main direction is the X axis
     R = rot(-theta)
-    A = D @ R.T
+    A = D @ R.T                       # local frame: main direction = X
     a_loc = ang - theta
     valid = ~np.isnan(a_loc)
     linear = valid & (lin >= prm.linearity_min)
-    fold = np.abs(((a_loc + math.pi / 2) % math.pi) - math.pi / 2)  # 0..90°, 0 = along X
+    fold = np.abs(((a_loc + math.pi / 2) % math.pi) - math.pi / 2)
     tol = math.radians(prm.family_tol_deg)
     grid_ok = valid & (lin >= prm.linearity_min_grid)
     fam_h = grid_ok & (fold < tol)
     fam_v = grid_ok & (fold > math.pi / 2 - tol)
-    report["points_downsampled"] = int(len(D))
-    report["share_linear"] = round(float(linear.mean()), 3)
-    report["share_offgrid_linear"] = round(float((linear & ~fam_h & ~fam_v).sum() / max(linear.sum(), 1)), 3)
 
-    segs: list[Seg] = []
-    runs_by_line = []  # for gap proposals: (family, list of (t0, t1, seg_index))
-    for fam, mask, along, perp, base_angle in (
-        ("H", fam_h, 0, 1, 0.0),
-        ("V", fam_v, 1, 0, math.pi / 2),
-    ):
+    # ---- 3/4: walls
+    walls: list[Wall] = []
+    for fam, mask, along, perp in (("H", fam_h, 0, 1), ("V", fam_v, 1, 0)):
         F = A[mask]
         off = F[:, perp]
         bins = np.arange(off.min() - prm.offset_bin, off.max() + 2 * prm.offset_bin, prm.offset_bin)
@@ -197,32 +290,101 @@ def extract(P, prm: Params):
                 continue
             L = F[sel]
             L = L[np.argsort(L[:, along])]
-            t = L[:, along]
-            gaps = np.diff(t)
-            cuts = np.where(gaps > prm.auto_gap)[0]
-            starts = np.r_[0, cuts + 1]
-            ends = np.r_[cuts + 1, len(L)]
-            line_runs = []
-            for s0, s1 in zip(starts, ends):
-                pts = L[s0:s1]
-                if len(pts) < 8:
-                    continue
-                inner = np.diff(pts[:, along])
-                bridged = float(inner[inner > prm.run_break].sum())
-                sg = seg_from_points(pts @ R, base_angle + theta, prm.mode, prm.snap_deg, fam)
-                sg.bridged_m = bridged
-                if bridged > 0:
-                    sg.note = f"bridged {bridged:.2f} m of small gaps"
-                segs.append(sg)
-                line_runs.append((float(pts[0, along]), float(pts[-1, along]), len(segs) - 1))
-            runs_by_line.append((fam, along, line_runs))
+            t, o = L[:, along], L[:, perp]
+            cuts = np.where(np.diff(t) > prm.piece_break)[0]
+            pieces = []
+            for s0, s1 in zip(np.r_[0, cuts + 1], np.r_[cuts + 1, len(t)]):
+                if s1 - s0 >= prm.piece_min_pts:
+                    pieces.append((s0, s1))
+            # group pieces into walls: neighbours closer than the proposal limit
+            groups, cur = [], []
+            for pc in pieces:
+                if cur:
+                    gap = t[pc[0]] - t[cur[-1][1] - 1]
+                    # compare offsets near the join (last/first 0.5 m) so a gently bowed wall stays one wall
+                    prev = cur[-1]
+                    tp, op = t[prev[0]:prev[1]], o[prev[0]:prev[1]]
+                    tn, on = t[pc[0]:pc[1]], o[pc[0]:pc[1]]
+                    step = abs(np.median(on[tn <= tn[0] + 0.5]) - np.median(op[tp >= tp[-1] - 0.5]))
+                    if gap > prm.propose_gap or step > prm.step_tol:
+                        groups.append(cur)
+                        cur = []
+                cur.append(pc)
+            if cur:
+                groups.append(cur)
+            for g in groups:
+                idx = np.concatenate([np.arange(a, b) for a, b in g])
+                gt, go, dev, offdeg = fit_wall(t[idx], o[idx], prm)
+                walls.append(Wall(fam, [(float(t[a]), float(t[b - 1]), b - a) for a, b in g],
+                                  gt, go, len(idx), dev * 1000, offdeg))
 
-    # off-grid lines: greedy RANSAC on remaining linear points, keep only long ones
-    off_mask = linear & ~fam_h & ~fam_v
-    offgrid = D[off_mask]
-    ignored_offgrid = 0
+    # ---- clean-up: drop short walls (by covered length) that touch nothing
+    def covered(w):
+        return sum(p[1] - p[0] for p in w.pieces)
+    short = [w for w in walls if covered(w) < prm.min_wall]
+    long_ = [w for w in walls if covered(w) >= prm.min_wall]
+    def endpoints(w):
+        return wall_points_on_profile(w, [w.geom_t[0], w.geom_t[-1]], R)
+    long_lines = [wall_points_on_profile(w, w.geom_t, R) for w in long_]
+    kept_short = []
+    for w in short:
+        ep = endpoints(w)
+        ok = any(point_seg_distance(p, poly[k], poly[k + 1]) <= prm.connect_tol
+                 for p in ep for poly in long_lines for k in range(len(poly) - 1))
+        if ok:
+            kept_short.append(w)
+    report["short_pieces_dropped"] = len(short) - len(kept_short)
+    walls = long_ + kept_short
+
+    # ---- 5: lay out each wall into fitted / assumed / proposed / doorway segments
+    segs: list[Seg] = []
+    proposals: list[Seg] = []
+    gid = [0]
+
+    def add_along(w, wi, t0, t1, kind, note=""):
+        """Add segment(s) following the wall's geometry from t0 to t1 (splitting at bends)."""
+        inner = [x for x in w.geom_t if t0 < x < t1]
+        ts = [t0] + inner + [t1]
+        pts = wall_points_on_profile(w, ts, R)
+        ids = []
+        for k in range(len(ts) - 1):
+            s = Seg(pts[k].copy(), pts[k + 1].copy(), kind=kind, wall=wi, family=w.family, note=note)
+            if kind in ("proposed", "doorway"):
+                s.group = gid[0]
+                proposals.append(s)
+            else:
+                segs.append(s)
+                ids.append(len(segs) - 1)
+        if kind in ("proposed", "doorway"):
+            gid[0] += 1
+        return ids
+
+    n_assumed_gaps = 0
+    for wi, w in enumerate(walls):
+        first, last = None, None
+        for k, (a, b, n) in enumerate(w.pieces):
+            ids = add_along(w, wi, a, b, "fitted")
+            if first is None:
+                first = ids[0]
+            last = ids[-1]
+            w.seg_ids += ids
+            if k + 1 < len(w.pieces):
+                nxt = w.pieces[k + 1][0]
+                gap = nxt - b
+                if gap <= prm.assume_gap:
+                    w.seg_ids += add_along(w, wi, b, nxt, "assumed", f"gap {gap:.2f} m filled")
+                    n_assumed_gaps += 1
+                elif prm.door_gap[0] <= gap <= prm.door_gap[1]:
+                    add_along(w, wi, b, nxt, "doorway", f"gap {gap:.2f} m (doorway size – left open)")
+                else:
+                    add_along(w, wi, b, nxt, "proposed", f"gap {gap:.2f} m")
+        w.ends = {"start": (first, "p0"), "end": (last, "p1")}
+    report["gaps_assumed"] = n_assumed_gaps
+
+    # ---- off-grid walls (straight, exact)
     rng = np.random.default_rng(1)
-    remaining = offgrid.copy()
+    remaining = D[linear & ~fam_h & ~fam_v]
+    offgrid_walls = 0
     for _ in range(30):
         if len(remaining) < 30:
             break
@@ -241,182 +403,159 @@ def extract(P, prm: Params):
             break
         pts = remaining[best]
         remaining = remaining[~best]
-        c, d = fit_line(pts)
-        # a real off-grid wall must be clearly off the grid...
+        c = pts.mean(0)
+        _, v = np.linalg.eigh((pts - c).T @ (pts - c))
+        d = v[:, 1]
         dang = abs(((math.atan2(d[1], d[0]) - theta) + math.pi / 4) % (math.pi / 2) - math.pi / 4)
-        if dang < math.radians(prm.family_tol_deg):
+        if dang < tol:
             continue
-        # ...and continuous: split the inliers wherever there is a gap, judge each piece
-        t = (pts - c) @ d
-        order = np.argsort(t)
-        t, pts = t[order], pts[order]
-        cuts = np.where(np.diff(t) > 0.10)[0]
-        for s0, s1 in zip(np.r_[0, cuts + 1], np.r_[cuts + 1, len(t)]):
-            piece = pts[s0:s1]
-            length = t[s1 - 1] - t[s0]
-            dense = len(piece) / max(length, 1e-6) >= prm.offgrid_min_density
-            if length >= prm.offgrid_min_len and dense:
-                sg = seg_from_points(piece, math.atan2(d[1], d[0]), "exact", 0, "offgrid")
-                sg.note = "off-grid wall"
-                segs.append(sg)
-            elif length >= 0.2:
-                ignored_offgrid += 1
-    report["offgrid_pieces_ignored"] = ignored_offgrid
+        tt = (pts - c) @ d
+        order = np.argsort(tt)
+        tt = tt[order]
+        cuts = np.where(np.diff(tt) > 0.10)[0]
+        for s0, s1 in zip(np.r_[0, cuts + 1], np.r_[cuts + 1, len(tt)]):
+            length = tt[s1 - 1] - tt[s0]
+            if length >= prm.offgrid_min_len and (s1 - s0) / length >= prm.offgrid_min_density:
+                segs.append(Seg(c + d * tt[s0], c + d * tt[s1 - 1], kind="fitted", family="offgrid",
+                                note="off-grid wall"))
+                offgrid_walls += 1
+    report["offgrid_walls"] = offgrid_walls
 
-    # clutter filter: short runs survive only if they touch another (longer) line
-    keep = []
-    for i, s in enumerate(segs):
-        if s.length >= prm.min_run:
-            keep.append(True)
-            continue
-        touches = False
-        for j, o in enumerate(segs):
-            if i == j or o.length < prm.min_run:
-                continue
-            if min(point_seg_distance(s.p0, o.p0, o.p1), point_seg_distance(s.p1, o.p0, o.p1)) <= prm.connect_tol:
-                touches = True
-                break
-        keep.append(touches)
-    report["short_runs_dropped"] = int(len(keep) - sum(keep))
-    idx_map = {}
-    kept = []
-    for i, (s, k) in enumerate(zip(segs, keep)):
-        if k:
-            idx_map[i] = len(kept)
-            kept.append(s)
-    segs = kept
-    runs_by_line = [(f, al, [(a, b, idx_map[i]) for a, b, i in runs if i in idx_map]) for f, al, runs in runs_by_line]
-
-    # corners and T-junctions, decided per free line end:
-    # each end looks for the best non-parallel partner whose line it would meet at X, where
-    # the partner either passes through X (T-junction) or has its own end near X (corner).
-    proposals: list[Seg] = []
-    auto_joins = 0
-    connected = set()  # (seg index, "p0"/"p1")
-    next_group = [0]
-
-    def near_end(s, X):
-        d0, d1 = np.hypot(*(s.p0 - X)), np.hypot(*(s.p1 - X))
-        return ("p0", d0) if d0 <= d1 else ("p1", d1)
+    # ---- 6: corners and T-junctions, per free wall end
+    ends = []   # (seg index, attr, wall index or None)
+    for wi, w in enumerate(walls):
+        ends.append((*w.ends["start"], wi))
+        ends.append((*w.ends["end"], wi))
+    for si, s in enumerate(segs):
+        if s.family == "offgrid":
+            ends += [(si, "p0", None), (si, "p1", None)]
+    end_set = {(e[0], e[1]) for e in ends}
+    done = set()
+    n_assumed_corners = 0
 
     def angle_between(a, b):
         da, db = a.p1 - a.p0, b.p1 - b.p0
         c = abs(da @ db) / (np.hypot(*da) * np.hypot(*db) + 1e-12)
         return math.degrees(math.acos(min(1.0, c)))
 
-    for i, a in enumerate(segs):
-        for end in ("p0", "p1"):
-            if (i, end) in connected:
+    def outward(si, attr):
+        s = segs[si]
+        return (s.p0 - s.p1) if attr == "p0" else (s.p1 - s.p0)
+
+    for si, attr, wi in ends:
+        if (si, attr) in done:
+            continue
+        a = segs[si]
+        E = getattr(a, attr).copy()
+        out = outward(si, attr)
+        out = out / (np.hypot(*out) + 1e-12)
+        best = None
+        for sj, b in enumerate(segs):
+            if sj == si or b.kind not in ("fitted", "assumed") or (wi is not None and b.wall == wi):
                 continue
-            E = getattr(a, end)
-            best = None
-            for j, b in enumerate(segs):
-                if j == i or angle_between(a, b) < 30:
-                    continue
-                X = line_intersection(a.p0, a.p1, b.p0, b.p1)
-                if X is None:
-                    continue
-                ext_a = float(np.hypot(*(E - X)))
-                # X must be at *this* end of a (not nearer its other end)
-                other = a.p1 if end == "p0" else a.p0
-                if np.hypot(*(other - X)) < ext_a:
-                    continue
-                if ext_a > prm.corner_propose:
-                    continue
-                if point_seg_distance(X, b.p0, b.p1) < 1e-6:
-                    b_end, ext_b = None, 0.0          # T-junction: X already on b
-                else:
-                    b_end, ext_b = near_end(b, X)      # corner: b must reach X too
-                    if ext_b > prm.corner_propose:
-                        continue
-                cost = ext_a + ext_b
-                if best is None or cost < best[0]:
-                    best = (cost, j, X, ext_a, b_end, ext_b)
-            if best is None:
+            if angle_between(a, b) < 30:
                 continue
-            _, j, X, ext_a, b_end, ext_b = best
-            b = segs[j]
-            if max(ext_a, ext_b) <= prm.corner_auto:
-                setattr(a, end, X.copy())
-                connected.add((i, end))
-                if b_end is not None:
-                    setattr(b, b_end, X.copy())
-                    connected.add((j, b_end))
-                auto_joins += 1
+            X = line_intersection(a.p0, a.p1, b.p0, b.p1)
+            if X is None:
+                continue
+            v = X - E
+            ext_a = float(np.hypot(*v))
+            if ext_a > prm.propose_corner:
+                continue
+            if ext_a > 1e-6 and (v @ out) < 0 and ext_a > prm.assume_corner:
+                continue   # X lies back inside this wall by more than a small trim
+            if point_seg_distance(X, b.p0, b.p1) < 1e-6:
+                b_attr, ext_b = None, 0.0
             else:
-                gid = next_group[0]
-                next_group[0] += 1
-                if ext_a > 0.02:
-                    proposals.append(Seg(E.copy(), X.copy(), kind="proposed", group=gid,
-                                         note=f"corner extension {ext_a:.2f} m", family=a.family))
-                if b_end is not None and ext_b > 0.02:
-                    proposals.append(Seg(getattr(b, b_end).copy(), X.copy(), kind="proposed", group=gid,
-                                         note=f"corner extension {ext_b:.2f} m", family=b.family))
-                connected.add((i, end))
-                if b_end is not None:
-                    connected.add((j, b_end))
-    report["corners_joined_auto"] = auto_joins
-
-    # flag lines that end up connected to nothing at either end: often furniture/fittings
-    for i, s in enumerate(segs):
-        free = [e for e in ("p0", "p1") if (i, e) not in connected]
-        if len(free) == 2 and s.family != "offgrid":
-            touching = any(min(point_seg_distance(s.p0, o.p0, o.p1), point_seg_distance(s.p1, o.p0, o.p1))
-                           <= prm.connect_tol for k, o in enumerate(segs) if k != i)
-            if not touching:
-                s.kind = "isolated"
-                s.note = (s.note + "; " if s.note else "") + "not connected to other walls – check (furniture?)"
-
-    # collinear gap proposals (never closed automatically)
-    for fam, along, runs in runs_by_line:
-        runs = sorted(runs)
-        for (a0, a1, ia), (b0, b1, ib) in zip(runs[:-1], runs[1:]):
-            gap = b0 - a1
-            if prm.auto_gap < gap <= prm.propose_gap:
-                sa, sb = segs[ia], segs[ib]
-                ea = sa.p1 if (sa.p1 @ (sb.p0 - sa.p0)) >= (sa.p0 @ (sb.p0 - sa.p0)) else sa.p0
-                eb = sb.p0 if np.hypot(*(sb.p0 - ea)) < np.hypot(*(sb.p1 - ea)) else sb.p1
-                note = f"gap {gap:.2f} m"
-                if prm.door_gap[0] <= gap <= prm.door_gap[1]:
-                    note += " (doorway size – left open)"
-                    kind = "doorway"
+                d0, d1 = np.hypot(*(b.p0 - X)), np.hypot(*(b.p1 - X))
+                b_attr, ext_b = ("p0", d0) if d0 <= d1 else ("p1", d1)
+                if (sj, b_attr) not in end_set or ext_b > prm.propose_corner:
+                    continue
+            cost = ext_a + ext_b
+            if best is None or cost < best[0]:
+                best = (cost, sj, X, ext_a, b_attr, ext_b)
+        if best is None:
+            continue
+        _, sj, X, ext_a, b_attr, ext_b = best
+        b = segs[sj]
+        done.add((si, attr))
+        if b_attr:
+            done.add((sj, b_attr))
+        if max(ext_a, ext_b) <= prm.assume_corner:
+            n_assumed_corners += 1
+            for sk, at, ext in ((si, attr, ext_a), (sj, b_attr, ext_b)):
+                if at is None or ext < 0.002:
+                    continue
+                s = segs[sk]
+                P0 = getattr(s, at).copy()
+                o = outward(sk, at)
+                if (X - P0) @ o >= 0:
+                    # extend: add a marked assumed piece from the end to the corner
+                    segs.append(Seg(P0, X.copy(), kind="assumed", wall=s.wall, family=s.family,
+                                    note=f"corner closure {ext:.2f} m"))
                 else:
-                    kind = "proposed"
-                # skip if a corner proposal already covers this gap
-                dup = any(min(np.hypot(*(q.p0 - ea)) + np.hypot(*(q.p1 - eb)),
-                              np.hypot(*(q.p0 - eb)) + np.hypot(*(q.p1 - ea))) < 0.10 for q in proposals)
-                if not dup:
-                    proposals.append(Seg(ea.copy(), eb.copy(), kind=kind, note=note, family=fam,
-                                         group=next_group[0]))
-                    next_group[0] += 1
+                    # overshoot: trim the fitted line back to the corner
+                    setattr(s, at, X.copy())
+                    s.note = (s.note + "; " if s.note else "") + f"trimmed {ext:.2f} m at corner"
+        else:
+            g = gid[0]
+            gid[0] += 1
+            for sk, at, ext in ((si, attr, ext_a), (sj, b_attr, ext_b)):
+                if at is None or ext < 0.02:
+                    continue
+                s = segs[sk]
+                proposals.append(Seg(getattr(s, at).copy(), X.copy(), kind="proposed", family=s.family,
+                                     note=f"corner extension {ext:.2f} m", group=g))
+    report["corners_assumed"] = n_assumed_corners
 
-    report["fitted_lines"] = len(segs)
-    report["isolated_lines_to_check"] = sum(1 for s in segs if s.kind == "isolated")
-    report["fitted_length_m"] = round(sum(s.length for s in segs), 2)
+    # ---- flag walls connected to nothing (possible furniture)
+    def wall_has_link(w, wi):
+        for key in ("start", "end"):
+            if w.ends[key] and (w.ends[key][0], w.ends[key][1]) in done:
+                return True
+        my = [segs[k] for k in w.seg_ids]
+        for p in (my[0].p0, my[-1].p1):
+            for k, o in enumerate(segs):
+                if o.wall != wi and o.kind in ("fitted", "assumed") and point_seg_distance(p, o.p0, o.p1) <= prm.connect_tol:
+                    return True
+        return False
+    n_iso = 0
+    for wi, w in enumerate(walls):
+        if not wall_has_link(w, wi):
+            n_iso += 1
+            for k in w.seg_ids:
+                if segs[k].kind == "fitted":
+                    segs[k].kind = "isolated"
+                    segs[k].note = "not connected to other walls – check (furniture?)"
+
+    # ---- report
+    report["walls"] = len(walls)
+    report["segments_fitted"] = sum(1 for s in segs if s.kind in ("fitted", "isolated"))
+    report["walls_isolated_to_check"] = n_iso
+    report["assumed_length_m"] = round(sum(s.length for s in segs if s.kind == "assumed"), 2)
     report["proposals_to_review"] = len({p.group for p in proposals if p.kind == "proposed"})
     report["doorway_gaps"] = len({p.group for p in proposals if p.kind == "doorway"})
-    devs = [s.max_dev_mm for s in segs]
-    report["line_deviation_p95_mm"] = {"median": round(float(np.median(devs)), 1), "max": round(float(np.max(devs)), 1)}
-    offs = [s.angle_off_grid_deg for s in segs if s.family in ("H", "V")]
-    report["true_angle_off_grid_deg"] = {"median": round(float(np.median(offs)), 2), "max": round(float(np.max(offs)), 2)}
-    return segs, proposals, report
+    devs = [w.dev95_mm for w in walls]
+    report["wall_deviation_p95_mm"] = {"median": round(float(np.median(devs)), 1), "max": round(float(np.max(devs)), 1)}
+    if prm.walls == "realistic":
+        bends = [len(w.geom_t) - 2 for w in walls]
+        report["walls_with_bends"] = int(sum(1 for b in bends if b > 0))
+        report["bends_total"] = int(sum(bends))
+    return walls, segs, proposals, report
 
 
 def write_dxf(path, segs, proposals, z):
     import ezdxf
     doc = ezdxf.new("R2010", setup=True)
     doc.units = ezdxf.units.M
-    doc.layers.add("FP-FITTED", color=3)
-    doc.layers.add("FP-PROPOSED", color=6, linetype="DASHED")
-    doc.layers.add("FP-DOORWAY-GAP", color=1, linetype="DASHED")
-    doc.layers.add("FP-CHECK", color=30)
+    layers = {"fitted": ("FP-FITTED", 3, "CONTINUOUS"), "isolated": ("FP-CHECK", 30, "CONTINUOUS"),
+              "assumed": ("FP-ASSUMED", 4, "CONTINUOUS"), "proposed": ("FP-PROPOSED", 6, "DASHED"),
+              "doorway": ("FP-DOORWAY-GAP", 1, "DASHED")}
+    for name, col, lt in layers.values():
+        doc.layers.add(name, color=col, linetype=lt)
     msp = doc.modelspace()
-    for s in segs:
-        layer = "FP-CHECK" if s.kind == "isolated" else "FP-FITTED"
-        msp.add_line((*s.p0, z), (*s.p1, z), dxfattribs={"layer": layer})
-    for p in proposals:
-        layer = "FP-DOORWAY-GAP" if p.kind == "doorway" else "FP-PROPOSED"
-        msp.add_line((*p.p0, z), (*p.p1, z), dxfattribs={"layer": layer})
+    for s in list(segs) + list(proposals):
+        msp.add_line((*s.p0, z), (*s.p1, z), dxfattribs={"layer": layers[s.kind][0]})
     doc.saveas(path)
 
 
@@ -424,23 +563,25 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("las")
     ap.add_argument("--out", default="out")
-    ap.add_argument("--mode", default="best", choices=["exact", "best", "ortho"])
+    ap.add_argument("--walls", default="straight", choices=["straight", "realistic"])
+    ap.add_argument("--angles", default="best", choices=["exact", "best", "ortho"])
     args = ap.parse_args()
     f = laspy.read(args.las)
     P = np.c_[f.x, f.y]
     z = float(np.median(f.z))
-    prm = Params(mode=args.mode)
-    segs, proposals, report = extract(P, prm)
-    report["mode"] = args.mode
-    report["params"] = asdict(prm)
+    prm = Params(walls=args.walls, angles=args.angles)
+    walls, segs, proposals, report = extract(P, prm)
+    report["options"] = {"walls": args.walls, "angles": args.angles}
     write_dxf(f"{args.out}.dxf", segs, proposals, z)
     with open(f"{args.out}.json", "w") as fh:
-        json.dump({"report": report,
-                   "lines": [dict(p0=s.p0.round(4).tolist(), p1=s.p1.round(4).tolist(), length=round(s.length, 3),
-                                  family=s.family, kind=s.kind, n_pts=s.n_pts, dev95_mm=round(s.max_dev_mm, 1),
-                                  off_grid_deg=round(s.angle_off_grid_deg, 2), note=s.note) for s in segs],
-                   "proposals": [dict(p0=p.p0.round(4).tolist(), p1=p.p1.round(4).tolist(), kind=p.kind, note=p.note, group=p.group)
-                                 for p in proposals]}, fh, indent=1)
+        json.dump({"report": report, "params": asdict(prm),
+                   "lines": [dict(p0=s.p0.round(4).tolist(), p1=s.p1.round(4).tolist(), kind=s.kind,
+                                  wall=s.wall, family=s.family, note=s.note) for s in segs],
+                   "walls": [dict(family=w.family, n_pts=w.n_pts, dev95_mm=round(w.dev95_mm, 1),
+                                  off_grid_deg=round(w.angle_off_grid_deg, 2), bends=len(w.geom_t) - 2)
+                             for w in walls],
+                   "proposals": [dict(p0=p.p0.round(4).tolist(), p1=p.p1.round(4).tolist(), kind=p.kind,
+                                      note=p.note, group=p.group) for p in proposals]}, fh, indent=1)
     print(json.dumps(report, indent=1))
 
 

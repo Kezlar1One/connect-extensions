@@ -34,7 +34,7 @@ def main():
             ax.plot(pts[:, 0], pts[:, 1], "-", c="#f2b134", lw=3.5, alpha=0.45, zorder=2)
     for s in R["lines"]:
         p0, p1 = np.array(s["p0"]), np.array(s["p1"])
-        col = "#e07b00" if s.get("kind") == "isolated" else "#1a7f37"
+        col = {"isolated": "#e07b00", "assumed": "#00a6d6"}.get(s.get("kind"), "#1a7f37")
         ax.plot(*np.c_[p0, p1], "-", c=col, lw=1.4, zorder=3)
         if zoom:
             ax.plot(*np.c_[p0, p1], "o", c="#1a7f37", ms=3, zorder=3)
@@ -50,6 +50,7 @@ def main():
     from matplotlib.lines import Line2D
     handles = [Line2D([], [], c="#9aa5c4", marker="o", ls="", label="scan points"),
                Line2D([], [], c="#1a7f37", label="auto: fitted face"),
+               Line2D([], [], c="#00a6d6", label="auto: assumed (small gap / corner, marked)"),
                Line2D([], [], c="#e07b00", label="auto: isolated line (check – furniture?)"),
                Line2D([], [], c="#b5179e", ls="--", label="proposal (needs confirming)"),
                Line2D([], [], c="#d62728", ls="--", label="doorway-sized gap (left open)")]
