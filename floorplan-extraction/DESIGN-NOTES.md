@@ -2,6 +2,15 @@
 
 Status: concept only, no prototype yet. Last updated 2026-12-08.
 
+## REMINDERS (for the user)
+- **Connect's classification makes no difference to the extension yet.** Hiding classes in
+  the 3D Viewer (e.g. showing only wall + doors) does not change what the extension reads:
+  it streams the original LAS/LAZ file from the project and uses every point inside the
+  cutting box (floor, ceiling, furniture included). The Reality Capture classification most
+  likely lives in Reality Capture's own copy of the data, not in the file in Explorer.
+  To use it, we need a classified LAS/LAZ exported to the project, then add a class filter
+  (e.g. keep only wall 202 and doors 206) while streaming.
+
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
 user review. Some manual input is fine for getting the slice.
