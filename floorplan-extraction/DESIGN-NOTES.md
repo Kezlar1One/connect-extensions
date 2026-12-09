@@ -156,6 +156,20 @@ Slice 3 result: 5 hint lines, both mirror rooms closed with exact corners, 0 iso
 9 proposals. Example: prototype/example-hints-slice3.json.
 To do: trim hint lines where a fitted line already exists (avoid overlaps in DXF).
 
+## Duplicate faces (2026-12-09)
+Weak parallel faces within 50 mm of a stronger face, overlapped for ≥ 80% of their length,
+are dropped (skirting, slight registration doubling). Strength = raw point count alongside
+(not downsampled, which hides density). Slice 3 example: face at 40 mm with ~80 points
+next to one with ~4,700. Slice 1 precision 85.5% → 86.7%.
+
+## LATER PROBLEM – how users add hints and make manual edits in Connect
+Needs thinking through before building the extension UI:
+- How to draw "wall here" lines and "ignore" zones over the slice in the 3D Viewer
+  (markup/picking APIs? a 2D canvas in the extension panel showing the slice?).
+- How to accept/reject proposals, delete lines, move ends, and re-run with hints.
+- Whether edits are kept with the slice settings so a re-run is repeatable.
+- Where the edited result is stored (DXF in Explorer, markups, extension storage).
+
 ## Classification (parked – do not spend time yet)
 - Trimble announced "One-Click AI Indoor Classification" in Connect (Nov 2026): classes
   include floors, walls, pipes, temporary structures. No accuracy data published.

@@ -72,6 +72,8 @@ class Params:
     step_max: float = 1.50         # m, parallel walls stepped by up to this may get a proposed return
     door_gap: tuple = (0.70, 1.00) # m, proposed gaps in this range are tagged doorway, left open
     # --- clean-up
+    dup_tol: float = 0.05          # m, a weaker parallel face this close to a stronger one is a duplicate
+    dup_overlap: float = 0.80      # share of the weaker face's length that must lie alongside the stronger
     min_wall: float = 0.30         # m, walls shorter than this survive only if they connect
     connect_tol: float = 0.06
     offgrid_min_len: float = 1.0
@@ -420,6 +422,31 @@ def extract(P, prm: Params, hints=None):
             kept_short.append(w)
     report["short_pieces_dropped"] = len(short) - len(kept_short)
     walls = long_ + kept_short
+
+    # ---- duplicate faces: weak parallel faces hugging a stronger one (skirting, double registration)
+    AF = P @ R.T   # all raw points in the local frame (downsampling hides real density)
+
+    def raw_count(w, ta, tb):
+        al, pe = (0, 1) if w.family == "H" else (1, 0)
+        o = float(np.median(w.geom_o))
+        m = (AF[:, al] >= ta) & (AF[:, al] <= tb) & (np.abs(AF[:, pe] - o) <= 0.012)
+        return int(m.sum())
+    drop = set()
+    for i, w in enumerate(walls):
+        for j, v in enumerate(walls):
+            if i == j or j in drop or v.family != w.family:
+                continue
+            if abs(float(np.median(w.geom_o)) - float(np.median(v.geom_o))) > prm.dup_tol:
+                continue
+            ov = min(w.geom_t[-1], v.geom_t[-1]) - max(w.geom_t[0], v.geom_t[0])
+            if ov < prm.dup_overlap * (w.geom_t[-1] - w.geom_t[0]):
+                continue
+            ta, tb = max(w.geom_t[0], v.geom_t[0]), min(w.geom_t[-1], v.geom_t[-1])
+            if raw_count(v, ta, tb) > 3 * raw_count(w, ta, tb):
+                drop.add(i)
+                break
+    report["duplicate_faces_dropped"] = len(drop)
+    walls = [w for i, w in enumerate(walls) if i not in drop]
 
     # ---- 5: lay out each wall into fitted / assumed / proposed / doorway segments
     segs: list[Seg] = []
