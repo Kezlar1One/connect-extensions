@@ -126,6 +126,22 @@ long, which looks like registration offsets between scan setups rather than a bo
 Realistic mode follows whatever the scan shows, including registration error. Worth a
 "registration warning" when a face shows banding like this.
 
+## Prototype v3 – second test slice (2026-12-09)
+Slice 2 (Cross-Cut-Th_0.200_m.las): large building (~70 × 70 m), 200 mm band, only 17.7k
+points (much sparser), outer walls only, columns, stepped facade, big corner gaps.
+v2 failed here (no corners joined). Changes:
+- Gap splitting adapts to local point spacing (5× local spacing, between 0.05 and 0.15 m),
+  so sparse but continuous faces are not shattered.
+- Corner proposal reach scales with the walls involved: 15% of the longer wall, clamped
+  0.6–1.5 m (big buildings reach further, small rooms stay tight).
+- New: step returns. A free wall end facing a parallel wall offset by 15 mm–1.5 m that
+  continues nearby gets a proposed (or, if tiny, assumed) return.
+Results: slice 2 outline connected (9 corners assumed, 4 steps proposed, 30 proposals);
+slice 1 unchanged quality (recall 96%, precision 85.5%, 26 proposals).
+Not handled (by design for now): columns (isolated dots), scattered points far outside.
+Colour (RGB): not used. Possible later tie-breaker for reflections/ghost points and
+furniture, but unreliable alone.
+
 ## Classification (parked – do not spend time yet)
 - Trimble announced "One-Click AI Indoor Classification" in Connect (Nov 2026): classes
   include floors, walls, pipes, temporary structures. No accuracy data published.

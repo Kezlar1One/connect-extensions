@@ -59,12 +59,17 @@ class Params:
     peak_min_pts: int = 20
     piece_break: float = 0.05      # m, a gap larger than this splits a face into pieces
     piece_min_pts: int = 5
+    gap_spacing_factor: float = 5.0  # a gap must also be this many times the local point spacing
+    piece_break_max: float = 0.15    # m, ...but any gap over this always splits
     step_tol: float = 0.015        # m, neighbouring pieces offset by more than this are different walls
     # --- assumptions
     assume_gap: float = 0.30       # m, gaps up to this are filled automatically (marked assumed)
     assume_corner: float = 0.30    # m, corner/T extensions up to this are made automatically
     propose_gap: float = 1.50      # m, gaps up to this are proposed
-    propose_corner: float = 0.60   # m, corner extensions up to this are proposed
+    propose_corner: float = 0.60   # m, corner extensions up to this are always proposed...
+    propose_corner_frac: float = 0.15  # ...or up to this fraction of the longer wall involved
+    propose_corner_max: float = 1.50   # m, but never more than this
+    step_max: float = 1.50         # m, parallel walls stepped by up to this may get a proposed return
     door_gap: tuple = (0.70, 1.00) # m, proposed gaps in this range are tagged doorway, left open
     # --- clean-up
     min_wall: float = 0.30         # m, walls shorter than this survive only if they connect
@@ -291,7 +296,16 @@ def extract(P, prm: Params):
             L = F[sel]
             L = L[np.argsort(L[:, along])]
             t, o = L[:, along], L[:, perp]
-            cuts = np.where(np.diff(t) > prm.piece_break)[0]
+            # split into pieces at real gaps; what counts as a gap adapts to local point spacing
+            dt = np.diff(t)
+            if len(dt) > 0:
+                w = 15
+                pad = np.pad(dt, (w // 2, w // 2), mode="edge")
+                local = np.array([np.median(pad[k:k + w]) for k in range(len(dt))])
+                thresh = np.clip(prm.gap_spacing_factor * local, prm.piece_break, prm.piece_break_max)
+                cuts = np.where(dt > thresh)[0]
+            else:
+                cuts = np.array([], int)
             pieces = []
             for s0, s1 in zip(np.r_[0, cuts + 1], np.r_[cuts + 1, len(t)]):
                 if s1 - s0 >= prm.piece_min_pts:
@@ -438,6 +452,16 @@ def extract(P, prm: Params):
         c = abs(da @ db) / (np.hypot(*da) * np.hypot(*db) + 1e-12)
         return math.degrees(math.acos(min(1.0, c)))
 
+    def seg_wall_len(s):
+        if s.wall >= 0:
+            w = walls[s.wall]
+            return float(w.geom_t[-1] - w.geom_t[0])
+        return s.length
+
+    def corner_limit(a, b):
+        L = max(seg_wall_len(a), seg_wall_len(b))
+        return float(np.clip(prm.propose_corner_frac * L, prm.propose_corner, prm.propose_corner_max))
+
     def outward(si, attr):
         s = segs[si]
         return (s.p0 - s.p1) if attr == "p0" else (s.p1 - s.p0)
@@ -460,7 +484,8 @@ def extract(P, prm: Params):
                 continue
             v = X - E
             ext_a = float(np.hypot(*v))
-            if ext_a > prm.propose_corner:
+            limit = corner_limit(a, b)
+            if ext_a > limit:
                 continue
             if ext_a > 1e-6 and (v @ out) < 0 and ext_a > prm.assume_corner:
                 continue   # X lies back inside this wall by more than a small trim
@@ -469,7 +494,7 @@ def extract(P, prm: Params):
             else:
                 d0, d1 = np.hypot(*(b.p0 - X)), np.hypot(*(b.p1 - X))
                 b_attr, ext_b = ("p0", d0) if d0 <= d1 else ("p1", d1)
-                if (sj, b_attr) not in end_set or ext_b > prm.propose_corner:
+                if (sj, b_attr) not in end_set or ext_b > limit:
                     continue
             cost = ext_a + ext_b
             if best is None or cost < best[0]:
@@ -507,6 +532,72 @@ def extract(P, prm: Params):
                 proposals.append(Seg(getattr(s, at).copy(), X.copy(), kind="proposed", family=s.family,
                                      note=f"corner extension {ext:.2f} m", group=g))
     report["corners_assumed"] = n_assumed_corners
+
+    # ---- steps: a free end of one wall facing a parallel, offset wall that starts nearby
+    n_steps_assumed = n_steps_proposed = 0
+    free = {}
+    for wi, w in enumerate(walls):
+        for key in ("start", "end"):
+            if (w.ends[key][0], w.ends[key][1]) not in done:
+                free[(wi, key)] = True
+    for (wi, key) in list(free):
+        if not free.get((wi, key)):
+            continue
+        w = walls[wi]
+        t_end = w.geom_t[-1] if key == "end" else w.geom_t[0]
+        o_end = float(np.interp(t_end, w.geom_t, w.geom_o))
+        best = None
+        for (wj, key2) in free:
+            if wj == wi or not free.get((wj, key2)) or walls[wj].family != w.family:
+                continue
+            v = walls[wj]
+            t2 = v.geom_t[0] if key2 == "start" else v.geom_t[-1]
+            # the other wall must continue on the far side (end meets start)
+            if (key, key2) not in (("end", "start"), ("start", "end")):
+                continue
+            o2 = float(np.interp(t2, v.geom_t, v.geom_o))
+            step = abs(o2 - o_end)
+            along = (t2 - t_end) if key == "end" else (t_end - t2)
+            if not (prm.step_tol < step <= prm.step_max and -prm.assume_gap <= along <= prm.propose_gap):
+                continue
+            cost = step + abs(along)
+            if best is None or cost < best[0]:
+                best = (cost, wj, key2, t2, o2, step, along)
+        if best is None:
+            continue
+        _, wj, key2, t2, o2, step, along = best
+        v = walls[wj]
+        # return placed at the end that sticks out further (or midway if they overlap)
+        tm = (t_end + t2) / 2 if along < 0 else (t2 if key == "end" else t2)
+        pa = to_world(np.array([t_end, tm]), np.array([o_end, o_end]), w.family, R)
+        pr = to_world(np.array([tm, tm]), np.array([o_end, o2]), w.family, R)
+        pb = to_world(np.array([tm, t2]), np.array([o2, o2]), w.family, R)
+        # skip if a fitted wall already forms the return here
+        mid = pr.mean(0)
+        if any(s.kind in ("fitted", "isolated") and point_seg_distance(mid, s.p0, s.p1) < 0.10 for s in segs):
+            free[(wi, key)] = free[(wj, key2)] = False
+            continue
+        small = step <= prm.assume_gap and abs(along) <= prm.assume_gap
+        kind = "assumed" if small else "proposed"
+        g = -1
+        if kind == "proposed":
+            g = gid[0]
+            gid[0] += 1
+        other_fam = "V" if w.family == "H" else "H"
+        for (q0, q1), fam in (((pa[0], pa[1]), w.family), ((pr[0], pr[1]), other_fam), ((pb[0], pb[1]), w.family)):
+            if np.hypot(*(q1 - q0)) < 0.01:
+                continue
+            sg = Seg(q0.copy(), q1.copy(), kind=kind, family=fam, note=f"step return {step:.2f} m", group=g)
+            (segs if kind == "assumed" else proposals).append(sg)
+        done.add(w.ends[key][:2])
+        done.add(v.ends[key2][:2])
+        free[(wi, key)] = free[(wj, key2)] = False
+        if small:
+            n_steps_assumed += 1
+        else:
+            n_steps_proposed += 1
+    report["steps_assumed"] = n_steps_assumed
+    report["steps_proposed"] = n_steps_proposed
 
     # ---- flag walls connected to nothing (possible furniture)
     def wall_has_link(w, wi):
