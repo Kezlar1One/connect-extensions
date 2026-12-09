@@ -1,6 +1,11 @@
 # Floorplan extraction – design notes
 
-Status: concept only, no prototype yet. Last updated 2026-12-08.
+Status: concept only, no prototype yet. Last updated 2026-12-09.
+
+## NEXT SESSION (agreed 2026-12-09)
+1. Back to the **core wall-finding logic** and improve it.
+2. Then decide **scope for user review**: whether and how users confirm or edit proposed /
+   uncertain sections (ties to parked item 2).
 
 ## PARKED / TO REVISIT (single list – details further down)
 1. **Classification doesn't affect the extension yet.** Hiding classes in the 3D Viewer
@@ -18,7 +23,8 @@ Status: concept only, no prototype yet. Last updated 2026-12-08.
    wall-hung object: object or wall? Need a context clue to tell them apart.
 6. **Browser version catch-up** – realistic (multi-segment) walls, off-grid walls, hints.
 7. **LAZ speed** – decode chunks in parallel (web workers); confirm Connect download links
-   allow range requests (live test with a .laz in the project).
+   allow range requests (live test with a .laz in the project). Small .laz is already in
+   the project; user chose to leave the live test parked (2026-12-09).
 8. **Reuse cut slices** – save a cut slice back to the project so big scans stream once.
 9. **COPC** – only if LAZ and pre-cut slices fall short.
 10. **Reality Capture API** – waiting on Trimble (read points/tiles inside a box).
