@@ -256,9 +256,80 @@ def wall_points_on_profile(wall, t_values, R):
     return to_world(np.asarray(t_values, float), o, wall.family, R)
 
 
+def snap_hints(lines, walls, A, R, prm, band=0.25, end_reach=0.5):
+    """Turn rough user-drawn lines into precise ones (two passes).
+    Pass 1 – position: direction snapped to the building grid if within 10°; the line moves to
+             the closest detected wall face of that direction within `band` that overlaps it,
+             else to the median of scan points in the band, else stays as drawn.
+    Pass 2 – ends: each end moves to the nearest crossing line within `end_reach`, where
+             crossing lines are detected walls *and the other hints*."""
+    items = []
+    for line in lines:
+        pts = np.array(line, float)
+        for h0, h1 in zip(pts[:-1], pts[1:]):
+            l0, l1 = h0 @ R.T, h1 @ R.T
+            d = l1 - l0
+            ang = math.degrees(math.atan2(d[1], d[0])) % 180
+            if min(ang, 180 - ang) <= 10:
+                fam, al, pe = "H", 0, 1
+            elif abs(ang - 90) <= 10:
+                fam, al, pe = "V", 1, 0
+            else:
+                items.append(dict(fam=None, p0=h0, p1=h1, source="off-grid, as drawn"))
+                continue
+            t0, t1 = sorted([l0[al], l1[al]])
+            o_h = (l0[pe] + l1[pe]) / 2
+            best, source = None, "as drawn"
+            for w in walls:
+                if w.family != fam:
+                    continue
+                o_w = float(np.median(w.geom_o))
+                overlap = min(t1, w.geom_t[-1]) - max(t0, w.geom_t[0])
+                if abs(o_w - o_h) <= band and overlap > 0 and (best is None or abs(o_w - o_h) < abs(best - o_h)):
+                    best, source = o_w, "snapped to wall"
+            if best is None:
+                m = (A[:, al] > t0) & (A[:, al] < t1) & (np.abs(A[:, pe] - o_h) <= band)
+                if m.sum() >= 20:
+                    best, source = float(np.median(A[m, pe])), "snapped to scan points"
+                else:
+                    best = o_h
+            items.append(dict(fam=fam, o=best, t0=t0, t1=t1, source=source))
+    # crossing candidates: (family, position, t-range)
+    cross = [(w.family, float(np.median(w.geom_o)), w.geom_t[0], w.geom_t[-1]) for w in walls]
+    cross += [(it["fam"], it["o"], it["t0"], it["t1"]) for it in items if it["fam"]]
+    out = []
+    for it in items:
+        if it["fam"] is None:
+            out.append(Seg(np.array(it["p0"]), np.array(it["p1"]), kind="hint", note="user hint (" + it["source"] + ")"))
+            continue
+        def snap_end(t_end):
+            cand = None
+            for fam2, o2, a2, b2 in cross:
+                if fam2 == it["fam"] or abs(o2 - t_end) > end_reach:
+                    continue
+                if not (a2 - end_reach <= it["o"] <= b2 + end_reach):
+                    continue
+                if cand is None or abs(o2 - t_end) < abs(cand - t_end):
+                    cand = o2
+            return t_end if cand is None else cand
+        ta, tb = snap_end(it["t0"]), snap_end(it["t1"])
+        o = it["o"]
+        loc = np.array([[ta, o], [tb, o]]) if it["fam"] == "H" else np.array([[o, ta], [o, tb]])
+        p = loc @ R
+        out.append(Seg(p[0], p[1], kind="hint", family=it["fam"], note="user hint (" + it["source"] + ")"))
+    return out
+
+
 # ---------------------------------------------------------------- main
-def extract(P, prm: Params):
+def extract(P, prm: Params, hints=None):
     report = {}
+    if hints and hints.get("ignore"):
+        from matplotlib.path import Path
+        keep = np.ones(len(P), bool)
+        for poly in hints["ignore"]:
+            keep &= ~Path(np.array(poly)).contains_points(P)
+        report["points_ignored_by_hint"] = int((~keep).sum())
+        P = P[keep]
     D = voxel_downsample(P, prm.voxel)
     ang, lin = local_directions(D, prm.pca_radius)
     ang_c, lin_c = local_directions(D, prm.pca_radius_coarse)
@@ -599,6 +670,18 @@ def extract(P, prm: Params):
     report["steps_assumed"] = n_steps_assumed
     report["steps_proposed"] = n_steps_proposed
 
+    # ---- user hints: rough lines snapped onto the detected geometry
+    if hints and hints.get("add"):
+        n_h = 0
+        for sg in snap_hints(hints["add"], walls, A, R, prm):
+            segs.append(sg)
+            n_h += 1
+            # a hint replaces proposals lying along it
+            proposals[:] = [q for q in proposals
+                            if not (point_seg_distance(q.p0, sg.p0, sg.p1) < 0.08
+                                    and point_seg_distance(q.p1, sg.p0, sg.p1) < 0.08)]
+        report["hint_lines"] = n_h
+
     # ---- flag walls connected to nothing (possible furniture)
     def wall_has_link(w, wi):
         for key in ("start", "end"):
@@ -607,7 +690,7 @@ def extract(P, prm: Params):
         my = [segs[k] for k in w.seg_ids]
         for p in (my[0].p0, my[-1].p1):
             for k, o in enumerate(segs):
-                if o.wall != wi and o.kind in ("fitted", "assumed") and point_seg_distance(p, o.p0, o.p1) <= prm.connect_tol:
+                if o.wall != wi and o.kind in ("fitted", "assumed", "hint") and point_seg_distance(p, o.p0, o.p1) <= prm.connect_tol:
                     return True
         return False
     n_iso = 0
@@ -641,7 +724,7 @@ def write_dxf(path, segs, proposals, z):
     doc.units = ezdxf.units.M
     layers = {"fitted": ("FP-FITTED", 3, "CONTINUOUS"), "isolated": ("FP-CHECK", 30, "CONTINUOUS"),
               "assumed": ("FP-ASSUMED", 4, "CONTINUOUS"), "proposed": ("FP-PROPOSED", 6, "DASHED"),
-              "doorway": ("FP-DOORWAY-GAP", 1, "DASHED")}
+              "doorway": ("FP-DOORWAY-GAP", 1, "DASHED"), "hint": ("FP-USER-HINT", 5, "CONTINUOUS")}
     for name, col, lt in layers.values():
         doc.layers.add(name, color=col, linetype=lt)
     msp = doc.modelspace()
@@ -656,12 +739,14 @@ def main():
     ap.add_argument("--out", default="out")
     ap.add_argument("--walls", default="straight", choices=["straight", "realistic"])
     ap.add_argument("--angles", default="best", choices=["exact", "best", "ortho"])
+    ap.add_argument("--hints", help="JSON with 'add' (rough wall lines) and 'ignore' (polygons)")
     args = ap.parse_args()
     f = laspy.read(args.las)
     P = np.c_[f.x, f.y]
     z = float(np.median(f.z))
     prm = Params(walls=args.walls, angles=args.angles)
-    walls, segs, proposals, report = extract(P, prm)
+    hints = json.load(open(args.hints)) if args.hints else None
+    walls, segs, proposals, report = extract(P, prm, hints)
     report["options"] = {"walls": args.walls, "angles": args.angles}
     write_dxf(f"{args.out}.dxf", segs, proposals, z)
     with open(f"{args.out}.json", "w") as fh:

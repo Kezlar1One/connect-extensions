@@ -142,6 +142,20 @@ Not handled (by design for now): columns (isolated dots), scattered points far o
 Colour (RGB): not used. Possible later tie-breaker for reflections/ghost points and
 furniture, but unreliable alone.
 
+## User hints (2026-12-09) – slice 3 (1208slice.las, mirrors)
+Mirrors leave long gaps in walls and create whole mirrored "ghost" rooms in raw data, so
+working out what is real is hard. Decision: don't auto-detect mirrors for now; use hints.
+`extract.py ... --hints hints.json` with:
+- `add`: rough lines ("a wall is here"). Pass 1 snaps each to the grid direction and onto
+  the nearest detected wall face within 0.25 m (else scan-point median, else as drawn).
+  Pass 2 snaps ends to the nearest crossing wall *or other hint* within 0.5 m.
+  Output layer FP-USER-HINT; proposals along a hint are removed.
+- `ignore`: polygons; points inside are removed before extraction (ghosts, fixtures).
+In the Connect extension these would be drawn by the user over the slice in the viewer.
+Slice 3 result: 5 hint lines, both mirror rooms closed with exact corners, 0 isolated walls,
+9 proposals. Example: prototype/example-hints-slice3.json.
+To do: trim hint lines where a fitted line already exists (avoid overlaps in DXF).
+
 ## Classification (parked – do not spend time yet)
 - Trimble announced "One-Click AI Indoor Classification" in Connect (Nov 2026): classes
   include floors, walls, pipes, temporary structures. No accuracy data published.
