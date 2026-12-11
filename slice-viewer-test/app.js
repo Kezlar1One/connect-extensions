@@ -419,6 +419,11 @@ function onPick(d) {
     : review.how === "area" && review.sel ? "ignored (selection waiting for Remove/Cancel)" : "used";
   log(`pick: ${d && d.position ? `${d.position.x.toFixed(2)}, ${d.position.y.toFixed(2)}` : JSON.stringify(d).slice(0, 120)} – ${why}` +
       (review.mode === "notwall" ? ` [${review.how}, corners ${review.poly.length}, sel ${review.sel ? review.sel.idx.length : 0}]` : ""));
+  if (review.mode === "notwall" && lastDraw && (!d || !d.position)) {
+    // the viewer only reports a position when the click hits scan points; empty floor in the slice has none
+    renderReview("That click didn't land on any scan points. Click on points – a wall, furniture or other scan.");
+    return;
+  }
   if (review.mode !== "notwall" || !lastDraw || !d || !d.position) return;
   const { x, y } = d.position;
   if (review.how === "area") {

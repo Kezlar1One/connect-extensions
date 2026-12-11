@@ -105,6 +105,11 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
 20. **Name of the step 2 button** (2026-12-11) – currently "Load point clouds" (it only fills
     the list). User floated "Process" or similar; revisit the wording, possibly with the list
     filling itself automatically so no button is needed.
+21. **Clicks on empty space** (2026-12-11) – `viewer.onPicked` gives `{}` (no position) when
+    the click hits no scan points. In a thin slice the floor is clipped away, so area corners
+    in open floor don't register; only clicks on wall/furniture points do. Ideas: a pickable
+    flat surface at slice height (e.g. a generated model via addTrimbimModel), or corners
+    snapped from lines. For now the panel tells the user to click on points.
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
