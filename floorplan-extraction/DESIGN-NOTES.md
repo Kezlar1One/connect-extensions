@@ -14,6 +14,13 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
    parallel fetches raised 6 → 16. **With 16:** similar box, 244 tiles, 214 MB, 11.8 s
    (about 18 MB/s, 3.4× faster; about 6× faster than streaming the whole LAS).
 1. Back to the **core wall-finding logic** and improve it.
+   - **Short walls (user, 2026-12-11):** a wall probably can't be shorter than some length.
+     Today: walls with < 0.30 m of scan are dropped *unless they touch a longer wall*, so
+     fragments sitting on a long line survive. Tighten by context: keep a short piece only as
+     a real return/nib (meets a wall at a corner, or links two walls); drop short pieces lying
+     along or just beside a longer wall.
+   - Many small segments along one line (fitted pieces + gaps) made "Not a wall" painful:
+     consider clicking selects the **whole wall** (all its segments), not one piece.
 2. Then decide **scope for user review**: whether and how users confirm or edit proposed /
    uncertain sections (ties to parked item 2).
 
