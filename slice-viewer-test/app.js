@@ -374,6 +374,11 @@ async function undoChange(c) {
 async function setMode(m) {
   await cancelSelection();
   review.mode = review.mode === m ? "review" : m;   // clicking the active tool turns it off
+  if (review.mode !== "review") {
+    // put the viewer back on its default tool, so clicks are picks rather than e.g. a measurement
+    try { await API.viewer.activateTool("reset"); log("viewer tool reset to default"); }
+    catch (e) { log(`couldn't reset the viewer tool: ${e.message || e}`); }
+  }
   renderReview();
 }
 async function setHow(h) {
@@ -504,6 +509,7 @@ $("rv-show-removed").addEventListener("change", async () => {
     else if (!$("rv-show-removed").checked && c.ids.length) { await removeIds(c.ids); c.ids = []; }
   }
 });
+try { const T = window.TrimbleConnectWorkspace && TrimbleConnectWorkspace.TOOLS; if (T) log(`viewer tools: ${JSON.stringify(T)}`); } catch (e) { /* ignore */ }
 window.addEventListener("unhandledrejection", (e) => log(`ERROR ${e.reason && e.reason.message || e.reason}`));
 // show which build is loaded, so it's clear when a GitHub update has arrived
 (() => { const sc = [...document.scripts].find((x) => /app\.js\?v=/.test(x.src)); const m = sc && sc.src.match(/v=(\d+)/);
