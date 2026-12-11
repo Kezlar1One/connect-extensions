@@ -23,6 +23,13 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
    LAS/LAZ exported to the project + a class filter while streaming (e.g. wall 202, doors 206).
 2. **Hints and manual edits in Connect** – how users draw "wall here / glazing / not a wall /
    ignore", accept or reject proposals, edit lines, and keep edits for re-runs.
+   **Direction (2026-12-11):** final line edits happen in CAD (the DXF carries status layers),
+   so there's no line-by-line approval in Connect. Connect only takes *input that changes the
+   extraction*: pick modes (ignore area = polygon of clicks, not a wall = click nearest line,
+   wall here / glazing = two clicks), drawn as dashed markups, then re-run on cached points
+   (no re-download). Same semantics as the Python hints. Save as a JSON file in Explorer per
+   cloud and slice height. Maybe read Connect's own markups instead (needs a probe). Planned
+   after the wall logic and DXF export, and only if CAD clean-up proves slow.
 3. **Doorways** – currently left as gaps; users will want different behaviour. Gap width
    alone is not a reliable door test (a door-sized gap at x≈3.65 was wall).
 4. **Context over fixed distances** – remaining numeric limits to convert to context rules
