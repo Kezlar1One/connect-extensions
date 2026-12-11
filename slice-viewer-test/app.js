@@ -488,6 +488,7 @@ function renderReview(note) {
     list.append(li);
   });
   $("btn-rerun").disabled = !lastCut || !review.changes.length;
+  $("btn-dxf").disabled = !lastDraw || !shown.length;
 }
 for (const b of document.querySelectorAll(".mode[data-mode]")) b.addEventListener("click", () => setMode(b.dataset.mode));
 $("rv-show-removed").addEventListener("change", async () => {
@@ -653,6 +654,67 @@ $("btn-clear").addEventListener("click", async () => {
   log("lines cleared");
 });
 
+
+// ---------------------------------------------------------------- DXF export (R12 ASCII, metres)
+// Same layers as the Python prototype. Exports what is on screen now: the result minus lines
+// marked "Not a wall".
+const DXF_LAYERS = {
+  fitted: ["FP-FITTED", 3, "CONTINUOUS"], isolated: ["FP-CHECK", 30, "CONTINUOUS"],
+  assumed: ["FP-ASSUMED", 4, "CONTINUOUS"], proposed: ["FP-PROPOSED", 6, "DASHED"],
+  doorway: ["FP-DOORWAY-GAP", 1, "DASHED"], hint: ["FP-USER-HINT", 5, "CONTINUOUS"],
+  window: ["FP-GLAZING", 2, "CONTINUOUS"], object: ["FP-WALL-OBJECT", 8, "CONTINUOUS"],
+};
+function writeDxf(segs, z) {
+  const out = [];
+  const g = (code, val) => out.push(String(code), String(val));
+  const n = (v) => (Math.round(v * 10000) / 10000).toFixed(4);
+  g(0, "SECTION"); g(2, "HEADER"); g(9, "$ACADVER"); g(1, "AC1009"); g(0, "ENDSEC");
+  g(0, "SECTION"); g(2, "TABLES");
+  g(0, "TABLE"); g(2, "LTYPE"); g(70, 2);
+  g(0, "LTYPE"); g(2, "CONTINUOUS"); g(70, 0); g(3, "Solid line"); g(72, 65); g(73, 0); g(40, "0.0");
+  g(0, "LTYPE"); g(2, "DASHED"); g(70, 0); g(3, "Dashed __ __ __"); g(72, 65); g(73, 2); g(40, "0.15"); g(49, "0.1"); g(49, "-0.05");
+  g(0, "ENDTAB");
+  const layers = Object.values(DXF_LAYERS);
+  g(0, "TABLE"); g(2, "LAYER"); g(70, layers.length + 1);
+  g(0, "LAYER"); g(2, "0"); g(70, 0); g(62, 7); g(6, "CONTINUOUS");
+  for (const [name, col, lt] of layers) { g(0, "LAYER"); g(2, name); g(70, 0); g(62, col); g(6, lt); }
+  g(0, "ENDTAB");
+  g(0, "ENDSEC");
+  g(0, "SECTION"); g(2, "ENTITIES");
+  for (const s of segs) {
+    const layer = (DXF_LAYERS[s.kind] || DXF_LAYERS.fitted)[0];
+    g(0, "LINE"); g(8, layer);
+    g(10, n(s.p0[0])); g(20, n(s.p0[1])); g(30, n(z));
+    g(11, n(s.p1[0])); g(21, n(s.p1[1])); g(31, n(z));
+  }
+  g(0, "ENDSEC"); g(0, "EOF");
+  return out.join("\r\n") + "\r\n";
+}
+function sliceZ() {
+  // median height of the slice's points (sampled), like the Python prototype
+  const zs = lastCut && lastCut.z;
+  if (!zs || !zs.length) return lastDraw ? lastDraw.topmm / 1000 : 0;
+  const step = Math.max(1, Math.floor(zs.length / 20000)), sample = [];
+  for (let i = 0; i < zs.length; i += step) sample.push(zs[i]);
+  sample.sort((a, b) => a - b);
+  return sample[sample.length >> 1];
+}
+$("btn-dxf").addEventListener("click", () => {
+  if (!lastDraw || !shown.length) return;
+  const segs = shown.map((x) => x.seg);
+  const z = sliceZ();
+  const blob = new Blob([writeDxf(segs, z)], { type: "application/dxf" });
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `floorplan-${stamp}.dxf`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  const byLayer = {};
+  for (const sg of segs) { const l = (DXF_LAYERS[sg.kind] || DXF_LAYERS.fitted)[0]; byLayer[l] = (byLayer[l] || 0) + 1; }
+  log(`DXF: ${segs.length} lines at Z ${z.toFixed(3)} m (${Object.entries(byLayer).map(([k, v]) => `${k} ${v}`).join(", ")}); ` +
+      `${review.changes.reduce((t, c) => t + c.segs.length, 0)} removed line(s) left out`);
+});
 
 // ---------------------------------------------------------------- download the slice as LAS 1.2
 function writeLas(xy, z) {

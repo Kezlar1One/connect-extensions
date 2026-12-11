@@ -73,7 +73,9 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
     ~1 week) link to a **Potree 1.7** tileset `cloud.js` – readable from the extension, no
     token needed. See "Reality Capture tiles" section below. Undocumented: may change.
 11. **Cutting box "Done"** – check whether confirming the box in the viewer matters.
-12. **Export** – DXF download / save back to Connect (not built yet).
+12. **Export** – DXF download BUILT 2026-12-11 (R12 ASCII, metres, Python's layers/colours,
+    lines at the slice's median Z; removed lines left out; validated with ezdxf). Still open:
+    save back to Connect, layer names to match FXL codes (item 18).
 13. **Connect may load/refresh more slowly with the custom extensions** (user observation,
     2026-12-09). Check: how many test extensions are enabled (Hello World, Slice loader test,
     Slice viewer test), whether each loads at page start, what each pulls in on load
