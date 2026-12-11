@@ -102,6 +102,15 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
     (b) leave mapping to TBC (it maps codes on import).
     A cheap first step for either: make export layer names configurable so they can equal
     the FXL codes.
+    **Research 2026-12-11:** TBC's native route is *codes on points*: import points with a code
+    column (P,N,E,Elev,Code) and run **Process Feature Codes** with the FXL; it builds
+    linestrings with the FXL's layers/line styles. New lines start via a start/end control
+    code or a string (instance) number on the code (e.g. WALL1, WALL2). So the export that
+    carries features is a **coded-points CSV** (each wall polyline's vertices, code = user's FXL
+    line code + instance number), alongside the DXF for CAD. DXF alone can't hold features;
+    TBC can assign a feature to an imported linestring by hand (line properties). FXL is a
+    text/XML library, so the extension could read the user's FXL to offer its line codes in
+    the mapping step (needs a sample FXL to confirm). Next: test a small coded CSV in TBC.
 19. **Enter on the first Remove** (2026-12-11) – keyboard focus stays in the viewer after a
     pick until the user has clicked in the panel once; after that the panel can pull focus
     back and Enter works. Ideas: (a) habit: turn tools on with the panel button (counts as
