@@ -349,7 +349,7 @@ function renderReview() {
   } else {
     const s = shown[review.sel.i].seg;
     card.append(el("div", "title", `Selected: ${KIND_LABEL[s.kind] || s.kind} · ${segLen(s).toFixed(2)} m`),
-      el("div", "muted", `Highlighted red in the viewer (your click was ${(review.sel.dist * 1000).toFixed(0)} mm away). Wrong line? Click again nearer the right one.`));
+      el("div", "muted", "Highlighted red in the viewer. Wrong line? Click again nearer the right one."));
     const row = el("div", "row");
     const rm = el("button", "btn-danger"); rm.type = "button"; rm.innerHTML = "Remove <kbd>Enter</kbd>"; rm.onclick = confirmRemove;
     const cx = el("button", "secondary"); cx.type = "button"; cx.innerHTML = "Cancel <kbd>Esc</kbd>"; cx.onclick = cancelSelection;
