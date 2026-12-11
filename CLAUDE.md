@@ -25,7 +25,8 @@ extraction work. Read this first in every session.
 ## Repo map
 - `hello-world/` – first test project extension.
 - `slice-loader-test/` – project extension: reads a LAS from the project and draws it.
-- `slice-viewer-test/` – 3D Viewer extension: cutting box → stream LAS/LAZ from the project →
+- `slice-viewer-test/` – 3D Viewer extension: cutting box → read points from a Reality Capture
+  cloud in the viewer (`rcstream.js`, Potree tiles) or stream LAS/LAZ from Explorer →
   extract walls in the browser (`extract.js`) → draw lines over the scan.
 - `floorplan-extraction/prototype/` – Python reference implementation (`extract.py`),
   comparison (`compare.py`) and plotting (`plot.py`).

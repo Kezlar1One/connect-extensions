@@ -1,11 +1,12 @@
 # Floorplan extraction – design notes
 
-Status: concept only, no prototype yet. Last updated 2026-12-09.
+Status: concept only, no prototype yet. Last updated 2026-12-11.
 
 ## NEXT SESSION (agreed 2026-12-09)
-0. **Reality Capture tiles as a source** in the slice viewer: read only the Potree tiles that
-   overlap the cutting box (see "Reality Capture tiles"), then extract. Remove the viewer
-   probe once this works.
+0. **Reality Capture tiles as a source** – BUILT 2026-12-11 (`slice-viewer-test/rcstream.js`),
+   probe removed. Verified offline against a Potree 1.7 tileset built from Slice.las (split
+   hierarchy, rotated boxes): kept points identical to a brute-force filter. Live test in
+   Connect pending.
 1. Back to the **core wall-finding logic** and improve it.
 2. Then decide **scope for user review**: whether and how users confirm or edit proposed /
    uncertain sections (ties to parked item 2).

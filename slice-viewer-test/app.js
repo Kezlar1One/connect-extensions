@@ -28,7 +28,10 @@ function fill(id, rows) {
 }
 const m3 = (mm) => (mm / 1000).toFixed(3);
 const fmtBytes = (n) => { if (n == null) return "?"; const u = ["B", "KB", "MB", "GB"]; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return `${n.toFixed(i ? 1 : 0)} ${u[i]}`; };
-function updateRunButton() { $("btn-run").disabled = !(currentBox && $("file").value) || !!abort; }
+function updateRunButton() {
+  const src = sources[Number($("file").value)];
+  $("btn-run").disabled = !(currentBox && src && !src.problem) || !!abort;
+}
 
 // ---------------------------------------------------------------- cutting box
 function showBox(update) {
@@ -98,33 +101,74 @@ async function listLas(rootId) {
   return found;
 }
 
+// Sources: Reality Capture clouds shown in the viewer (read straight from their tiles), then
+// .las/.laz files in Explorer. sources[i] = { kind: "rc"|"file", label, ... }
+let sources = [];
+async function listRealityCapture() {
+  const out = [];
+  const pcs = (await API.viewer.getPointClouds()) || [];
+  for (const pc of pcs) {
+    if (!pc || !pc.url) continue;
+    const item = { kind: "rc", key: RcStream.cloudKey(pc.url), url: pc.url, label: "Reality Capture cloud" };
+    try {
+      const m = await RcStream.readCloudInfo(pc.url);
+      const t = m.tightBoundingBox || m.boundingBox;
+      item.points = m.points;
+      item.label = `${Number(m.points).toLocaleString()} points, ` +
+        `Z ${t.lz.toFixed(2)}…${t.uz.toFixed(2)} m, X ${t.lx.toFixed(1)}…${t.ux.toFixed(1)}`;
+      if (!Array.isArray(m.pointAttributes)) item.problem = `tiles stored as ${m.pointAttributes} (not supported yet)`;
+    } catch (e) { item.problem = e.message; }
+    out.push(item);
+  }
+  return out;
+}
 $("btn-files").addEventListener("click", async () => {
   $("btn-files").disabled = true;
   $("file-status").textContent = "Working…";
+  sources = [];
+  const notes = [];
+  try {
+    const rc = await listRealityCapture();
+    sources.push(...rc);
+    log(`Reality Capture: ${rc.length} cloud(s) in the viewer`);
+  } catch (e) { notes.push(`Reality Capture: ${e.message}`); log(`ERROR Reality Capture: ${e.message}`); }
   try {
     await getToken();
     const project = await API.project.getCurrentProject();
     apiBase = await resolveRegion(project);
     const proj = await tc(`/projects/${project.id}`);
     files = await listLas(proj.rootId || proj.rootFolderId);
-    const sel = $("file");
-    sel.innerHTML = "";
-    for (const f of files) {
+    sources.push(...files.map((f) => ({ kind: "file", file: f,
+      label: `${f.folder === "/" ? "" : f.folder}${f.name} (${fmtBytes(f.size)})` })));
+    log(`Explorer: ${files.length} point cloud file(s) via ${apiBase}`);
+  } catch (e) { notes.push(`Explorer: ${e.message}`); log(`ERROR Explorer: ${e.message}`); }
+
+  const sel = $("file");
+  sel.innerHTML = "";
+  const groups = { rc: "Reality Capture – clouds shown in the viewer", file: "Explorer files" };
+  for (const kind of ["rc", "file"]) {
+    const items = sources.map((s, i) => [s, i]).filter(([s]) => s.kind === kind);
+    if (!items.length) continue;
+    const g = document.createElement("optgroup");
+    g.label = groups[kind];
+    for (const [s, i] of items) {
       const o = document.createElement("option");
-      o.value = f.id;
-      o.textContent = `${f.folder === "/" ? "" : f.folder}${f.name} (${fmtBytes(f.size)})`;
-      sel.append(o);
+      o.value = String(i);
+      o.textContent = s.problem ? `${s.label} – ${s.problem}` : s.label;
+      o.disabled = !!s.problem;
+      g.append(o);
     }
-    sel.hidden = files.length === 0;
-    $("file-status").textContent = files.length ? `${files.length} file(s) found.` : "No .las or .laz files found in this project.";
-    log(`found ${files.length} point cloud file(s) via ${apiBase}`);
-    updateRunButton();
-  } catch (e) {
-    $("file-status").textContent = `Error: ${e.message}`;
-    log(`ERROR ${e.message}`);
-  } finally {
-    $("btn-files").disabled = false;
+    sel.append(g);
   }
+  const firstOk = sources.findIndex((s) => !s.problem);
+  if (firstOk >= 0) sel.value = String(firstOk);
+  sel.hidden = sources.length === 0;
+  const nrc = sources.filter((s) => s.kind === "rc").length, nf = sources.length - nrc;
+  $("file-status").textContent = sources.length
+    ? `${nrc} Reality Capture cloud(s) in the viewer, ${nf} file(s) in Explorer.` + (notes.length ? ` (${notes.join("; ")})` : "")
+    : `Nothing found. Turn on a cloud in Reality Capture, or add a .las/.laz to Explorer.` + (notes.length ? ` (${notes.join("; ")})` : "");
+  $("btn-files").disabled = false;
+  updateRunButton();
 });
 $("file").addEventListener("change", updateRunButton);
 
@@ -174,8 +218,9 @@ async function drawResult(result, zmm) {
 }
 
 $("btn-run").addEventListener("click", async () => {
-  const f = files.find((x) => x.id === $("file").value);
-  if (!f || !currentBox) return;
+  const src = sources[Number($("file").value)];
+  if (!src || !currentBox) return;
+  const f = src.file;
   const b = currentBox;
   const box = {
     cx: b.positionX / 1000, cy: b.positionY / 1000, cz: b.positionZ / 1000,
@@ -190,38 +235,55 @@ $("btn-run").addEventListener("click", async () => {
   $("result").hidden = true;
   const t0 = performance.now();
   try {
-    await getToken();
-    $("run-status").textContent = `Getting download link for ${f.name}…`;
-    const dl = await tc(`/files/fs/${f.id}/downloadurl`);
-    const url = dl.url || dl.downloadUrl || dl;
-    const isLaz = /\.laz$/i.test(f.name);
-    let total = f.size || 0;
+    let total = (f && f.size) || 0;
     const progress = (p) => {
+      if (p.total) total = p.total;
       const frac = total ? p.bytesRead / total : 0;
       $("progress").value = frac;
       const secs = (performance.now() - t0) / 1000;
       const rate = p.bytesRead / Math.max(secs, 0.001);
       const eta = total && rate ? (total - p.bytesRead) / rate : 0;
       $("run-status").textContent =
-        `Reading ${fmtBytes(p.bytesRead)} of ${fmtBytes(total)} (${(frac * 100).toFixed(0)}%) – ` +
+        `Reading ${fmtBytes(p.bytesRead)} of ${fmtBytes(total)} (${(frac * 100).toFixed(0)}%)` +
+        (p.tiles ? ` from ${p.tiles} tiles` : "") + ` – ` +
         `${p.kept.toLocaleString()} points in the box – ${fmtBytes(rate)}/s` + (eta > 1 && !p.done ? `, about ${Math.ceil(eta)} s left` : "");
     };
-    let cut;
-    if (isLaz) {
-      $("run-status").textContent = "Loading the LAZ decoder…";
-      const lazPerf = await loadLazPerf();
-      cut = await LazStream.streamLazBox(url, box, (p) => { if (p.total) total = p.total; progress(p); }, abort.signal, lazPerf);
+    let cut, srcName;
+    if (src.kind === "rc") {
+      srcName = "Reality Capture";
+      // the viewer re-signs the link when the cloud reloads: ask again, match by tileset folder
+      let url = src.url;
+      try {
+        const now = (await API.viewer.getPointClouds()) || [];
+        const hit = now.find((pc) => pc && pc.url && RcStream.cloudKey(pc.url) === src.key);
+        if (hit) url = hit.url;
+        else log("that Reality Capture cloud is no longer shown in the viewer – using the link from when it was listed");
+      } catch (e) { /* keep the old link */ }
+      $("run-status").textContent = "Reading the Reality Capture tile index…";
+      cut = await RcStream.streamPotreeBox(url, box, progress, abort.signal);
+      log(`Reality Capture: ${cut.tiles} tile(s) overlap the box, ${cut.hrcLoads} index file(s) read`);
     } else {
-      const res = await fetch(url, { signal: abort.signal });
-      if (!res.ok) throw new Error(`download failed: ${res.status} ${res.statusText}`);
-      total = Number(res.headers.get("content-length")) || total;
-      cut = await LasStream.streamLasBox(res, box, progress, abort.signal);
+      srcName = /\.laz$/i.test(f.name) ? "LAZ" : "LAS";
+      await getToken();
+      $("run-status").textContent = `Getting download link for ${f.name}…`;
+      const dl = await tc(`/files/fs/${f.id}/downloadurl`);
+      const url = dl.url || dl.downloadUrl || dl;
+      if (srcName === "LAZ") {
+        $("run-status").textContent = "Loading the LAZ decoder…";
+        const lazPerf = await loadLazPerf();
+        cut = await LazStream.streamLazBox(url, box, progress, abort.signal, lazPerf);
+      } else {
+        const res = await fetch(url, { signal: abort.signal });
+        if (!res.ok) throw new Error(`download failed: ${res.status} ${res.statusText}`);
+        total = Number(res.headers.get("content-length")) || total;
+        cut = await LasStream.streamLasBox(res, box, progress, abort.signal);
+      }
     }
     const t1 = performance.now();
     const nKept = cut.xy.length / 2;
     lastCut = { xy: cut.xy, z: cut.z };
     $("btn-save").disabled = nKept === 0;
-    log(`${isLaz ? "LAZ" : "LAS"}: read ${cut.pointsRead.toLocaleString()} points (${fmtBytes(cut.bytesRead)}) in ${((t1 - t0) / 1000).toFixed(1)} s; kept ${nKept.toLocaleString()}`);
+    log(`${srcName}: read ${cut.pointsRead.toLocaleString()} points (${fmtBytes(cut.bytesRead)}) in ${((t1 - t0) / 1000).toFixed(1)} s; kept ${nKept.toLocaleString()}`);
     if (nKept < 100) throw new Error(`only ${nKept} points inside the cutting box – check the box covers the scan.`);
     $("run-status").textContent = `Extracting walls from ${nKept.toLocaleString()} points…`;
     await new Promise((r) => setTimeout(r, 30));   // let the UI update
@@ -325,66 +387,3 @@ async function start() {
   }
 }
 start();
-
-// ---------------------------------------------------------------- viewer probe (temporary)
-// Looks for a route from what the viewer shows (incl. Reality Capture clouds) to readable data.
-$("btn-probe").addEventListener("click", async () => {
-  const out = $("probe-out");
-  const lines = [];
-  const put = (k, v) => {
-    let t; try { t = typeof v === "string" ? v : JSON.stringify(v, null, 1); } catch (e) { t = String(v); }
-    if (t && t.length > 4000) t = t.slice(0, 4000) + " …(cut)";
-    lines.push(`## ${k}\n${t}`); out.textContent = lines.join("\n\n");
-  };
-  const tryCall = async (k, fn) => {
-    try { const v = await Promise.race([fn(), new Promise((_, r) => setTimeout(() => r(new Error("timeout 15 s")), 15000))]); put(k, v); return v; }
-    catch (e) { put(k, `ERROR ${e && e.message || e}`); return null; }
-  };
-  $("btn-probe").disabled = true;
-  out.textContent = "Probing…";
-  try {
-    await tryCall("project", () => API.project.getCurrentProject());
-    const all = await tryCall("viewer.getModels()", () => API.viewer.getModels());
-    await tryCall('viewer.getModels("loaded")', () => API.viewer.getModels("loaded"));
-    const pcs = await tryCall("viewer.getPointClouds()", () => API.viewer.getPointClouds());
-    await tryCall("viewer.getTrimbimModels()", () => API.viewer.getTrimbimModels());
-    await tryCall("viewer.getSettings()", () => API.viewer.getSettings());
-    for (const m of (all || []).slice(0, 10)) {
-      const id = m && (m.id || m.modelId);
-      if (id) await tryCall(`viewer.getLoadedModel(${id})`, () => API.viewer.getLoadedModel(id));
-    }
-    // Reality Capture clouds come as Potree 1.x tilesets: cloud.js (JSON metadata) + octree files.
-    const hex = (buf, n = 64) => Array.from(new Uint8Array(buf).slice(0, n)).map((b) => b.toString(16).padStart(2, "0")).join(" ");
-    for (const pc of (pcs || []).slice(0, 3)) {
-      if (!pc || !pc.url) continue;
-      const u = new URL(pc.url);
-      const dir = u.pathname.replace(/[^/]*$/, "");
-      const at = (rel) => `${u.origin}${dir}${rel}${u.search}`;
-      let meta = null;
-      await tryCall(`cloud.js for ${pc.id}`, async () => {
-        const r = await fetch(pc.url);
-        const text = await r.text();
-        try { meta = JSON.parse(text); } catch (e) { /* not JSON */ }
-        return `status ${r.status}\n${text}`;
-      });
-      const octree = (meta && meta.octreeDir) || "data";
-      const laz = meta && (meta.pointAttributes === "LAZ" || meta.pointAttributes === "LAS");
-      const ext = meta && meta.pointAttributes === "LAZ" ? "laz" : meta && meta.pointAttributes === "LAS" ? "las" : "bin";
-      for (const rel of [`${octree}/r/r.hrc`, `${octree}/r/r.${ext}`, `${octree}/r/r0.${ext}`, `${octree}/r/r00.${ext}`, `${octree}/r/r0/r00.${ext}`]) {
-        await tryCall(`fetch ${rel}`, async () => {
-          const r = await fetch(at(rel));
-          const b = await r.arrayBuffer();
-          return `status ${r.status}, ${b.byteLength} bytes, first bytes: ${hex(b)}`;
-        });
-      }
-      put("note", `pointAttributes=${JSON.stringify(meta && meta.pointAttributes)}, compressed=${laz}`);
-    }
-    log("viewer probe done – use Copy result and paste it to Claude");
-  } finally {
-    $("btn-probe").disabled = false;
-  }
-});
-$("btn-probe-copy").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText($("probe-out").textContent); log("probe result copied"); }
-  catch (e) { log("copy failed – select the text in the box and copy it by hand"); }
-});
