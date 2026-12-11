@@ -21,7 +21,7 @@
     .steps li { margin-bottom: 4px; }
     .tb-icon { display: inline-flex; align-items: center; gap: 1px; padding: 1px 4px; border: 1px solid #ccd; border-radius: 4px; background: #f3f4f7; vertical-align: middle; color: #333; font-size: 10px; }
     .warn { color: #a35a00; }
-    .modes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #f1f2f4; border-radius: 8px; }
+    .modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #f1f2f4; border-radius: 8px; }
     .mode { padding: 7px 2px; border: 0; border-radius: 6px; background: transparent; color: #3d4556; font-size: 11px; font-weight: 500; }
     .mode[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.12); font-weight: 700; color: #1d2330; }
     .mode:disabled { opacity: .45; }
@@ -38,10 +38,10 @@
     .legend i { display: inline-block; width: 14px; height: 3px; margin-right: 4px; vertical-align: middle; }
   </style>
   <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
-  <script src="lasstream.js?v=202612111325"></script>
-  <script src="lazstream.js?v=202612111325"></script>
-  <script src="rcstream.js?v=202612111325"></script>
-  <script src="extract.js?v=202612111325"></script>
+  <script src="lasstream.js?v=202612111331"></script>
+  <script src="lazstream.js?v=202612111331"></script>
+  <script src="rcstream.js?v=202612111331"></script>
+  <script src="extract.js?v=202612111331"></script>
 </head>
 <body>
   <main>
@@ -100,8 +100,7 @@
     <section id="review" hidden>
       <h2>4. Review</h2>
       <div class="modes" role="group" aria-label="Review tools">
-        <button type="button" class="mode" data-mode="review">Review <kbd>1</kbd></button>
-        <button type="button" class="mode" data-mode="notwall">Not a wall <kbd>2</kbd></button>
+        <button type="button" class="mode" data-mode="notwall">Not a wall <kbd>1</kbd></button>
         <button type="button" class="mode" disabled title="Not built yet">Wall here</button>
         <button type="button" class="mode" disabled title="Not built yet">Glazing</button>
         <button type="button" class="mode" disabled title="Not built yet">Ignore area</button>
@@ -114,12 +113,12 @@
       <div class="row">
         <button id="btn-rerun" type="button" disabled>Re-run with changes</button>
       </div>
-      <p class="muted small">Keys (click this panel first): 1–2 pick tool · Enter confirm · Esc cancel · Ctrl+Z undo</p>
+      <p class="muted small">Keys (click this panel first): 1 Not a wall on/off · Enter confirm · Esc cancel · Ctrl+Z undo</p>
     </section>
 
     <h2>Event log</h2>
     <ol id="log" class="log"></ol>
   </main>
-  <script src="app.js?v=202612111325"></script>
+  <script src="app.js?v=202612111331"></script>
 </body>
 </html>

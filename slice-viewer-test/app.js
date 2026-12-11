@@ -322,7 +322,7 @@ async function undoChange(c) {
 }
 async function setMode(m) {
   if (review.sel) await cancelSelection();
-  review.mode = m;
+  review.mode = review.mode === m ? "review" : m;   // clicking the active tool turns it off
   renderReview();
 }
 function onPick(d) {
@@ -343,11 +343,11 @@ function renderReview() {
   card.innerHTML = "";
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   if (review.mode === "review") {
-    card.append(el("div", "title", "Pick a tool"),
-      el("div", "muted", "This test has Not a wall. Proposal review and the other tools come next."));
+    card.append(el("div", "title", "No tool selected"),
+      el("div", "muted", "Choose a tool above. (Stepping through proposals will live here – not built yet.)"));
   } else if (!review.sel) {
     card.append(el("div", "title", "Click a line that isn't a wall"),
-      el("div", "muted", "Click on or near it in the viewer – the nearest line is picked. Esc or 1 to stop."));
+      el("div", "muted", "Click on or near it in the viewer – the nearest line is picked. Esc to stop."));
   } else {
     const s = shown[review.sel.i].seg;
     card.append(el("div", "title", `Selected: ${KIND_LABEL[s.kind] || s.kind} · ${segLen(s).toFixed(2)} m`));
@@ -378,10 +378,9 @@ $("btn-rerun").addEventListener("click", async () => {
 document.addEventListener("keydown", (e) => {
   if (!lastDraw || /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (e.key === "Enter" && review.sel) { e.preventDefault(); confirmRemove(); }
-  else if (e.key === "Escape") { if (review.sel) cancelSelection(); else setMode("review"); }
+  else if (e.key === "Escape") { if (review.sel) cancelSelection(); else if (review.mode !== "review") setMode(review.mode); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undoChange(review.changes[review.changes.length - 1]); }
-  else if (e.key === "1") setMode("review");
-  else if (e.key === "2") setMode("notwall");
+  else if (e.key === "1") setMode("notwall");
 });
 
 $("btn-run").addEventListener("click", async () => {
