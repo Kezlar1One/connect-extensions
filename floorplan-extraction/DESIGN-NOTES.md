@@ -49,6 +49,8 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
     RealWorks produce when publishing a point cloud to Connect from inside the software (LAS,
     LAZ, RWP, TZF, E57…?), and whether the extension still finds, streams and extracts it
     correctly (2026-12-09).
+16. **Set Concise mode** – user was told to ask Claude to switch its replies to Concise mode
+    (2026-12-11). Raise this when the user is ready.
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
