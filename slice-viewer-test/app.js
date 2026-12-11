@@ -9,8 +9,8 @@ let currentBox = null;          // last cutting box (mm, position = centre)
 let files = [];
 let drawnIds = [];
 let abort = null;
-let lastCut = null;
-let lastDraw = null;             // { result, topmm } so lines can be redrawn at another height             // { xy, z } of the last slice, for download
+let lastCut = null;             // { xy, z } of the last slice, for download
+let lastDraw = null;            // { result, topmm } so lines can be redrawn at another height
 
 function log(msg) {
   const li = document.createElement("li");
