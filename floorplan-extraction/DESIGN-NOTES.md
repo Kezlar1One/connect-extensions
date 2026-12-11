@@ -102,6 +102,9 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
     that click); (b) probe `API.viewer.addIcon` – a ✓ icon placed beside the selected line in
     the viewer, if Connect reports clicks on icons, could act as an in-viewer Remove button.
     A popup button over the viewer or a fake click is not possible (browser/Connect limits).
+20. **Name of the step 2 button** (2026-12-11) – currently "Load point clouds" (it only fills
+    the list). User floated "Process" or similar; revisit the wording, possibly with the list
+    filling itself automatically so no button is needed.
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
