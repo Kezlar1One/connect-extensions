@@ -7,7 +7,11 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
    probe removed. Verified offline against a Potree 1.7 tileset built from Slice.las (split
    hierarchy, rotated boxes): kept points identical to a brute-force filter. **Live test 2026-12-11 (small slice cloud):**
    works. 146 tiles, 3.84 M points / 66 MB read, 1,224,086 kept, 13.8 s (about 4.8 MB/s, so
-   likely download-bound: try more parallel tile fetches). Large 2.3 GB cloud test next.
+   likely download-bound: try more parallel tile fetches). Large cloud (2.3 GB source): 273 tiles,
+   13.2 M points / 227 MB read (about 10% of the file), 2,076,619 kept, 41.7 s (vs 71.4 s for
+   the whole LAS stream; the box was probably not identical, since 1.22 M were kept then).
+   5.4 MB/s vs 33 MB/s for the single LAS download, so it's limited by the number of requests:
+   parallel fetches raised 6 → 16.
 1. Back to the **core wall-finding logic** and improve it.
 2. Then decide **scope for user review**: whether and how users confirm or edit proposed /
    uncertain sections (ties to parked item 2).

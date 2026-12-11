@@ -121,7 +121,7 @@
   const overlaps = (a, b, e) => a.lx <= b.ux + e && a.ux >= b.lx - e && a.ly <= b.uy + e && a.uy >= b.ly - e && a.lz <= b.uz + e && a.uz >= b.lz - e;
 
   async function streamPotreeBox(cloudUrl, box, onProgress, signal, opts) {
-    const concurrency = (opts && opts.concurrency) || 6;
+    const concurrency = (opts && opts.concurrency) || 16;
     const at = makeResolver(cloudUrl);
     const meta = await readCloudInfo(cloudUrl, signal);
     const lay = layout(meta);
