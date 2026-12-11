@@ -31,6 +31,9 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
    (no re-download). Same semantics as the Python hints. Save as a JSON file in Explorer per
    cloud and slice height. Maybe read Connect's own markups instead (needs a probe). Planned
    after the wall logic and DXF export, and only if CAD clean-up proves slow.
+   **2026-12-11:** after a run the user **chooses**: export the DXF straight away (finish in CAD)
+   or refine in the tool first (accept/reject proposals plus the click modes), with export
+   available at any point. Mock-up: design canvas "Floorplan review tool mock-up".
 3. **Doorways** – currently left as gaps; users will want different behaviour. Gap width
    alone is not a reliable door test (a door-sized gap at x≈3.65 was wall).
 4. **Context over fixed distances** – remaining numeric limits to convert to context rules
