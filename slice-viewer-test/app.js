@@ -374,11 +374,7 @@ async function undoChange(c) {
 async function setMode(m) {
   await cancelSelection();
   review.mode = review.mode === m ? "review" : m;   // clicking the active tool turns it off
-  if (review.mode !== "review") {
-    // put the viewer back on its default tool, so clicks are picks rather than e.g. a measurement
-    try { await API.viewer.activateTool("reset"); log("viewer tool reset to default"); }
-    catch (e) { log(`couldn't reset the viewer tool: ${e.message || e}`); }
-  }
+
   renderReview();
 }
 async function setHow(h) {

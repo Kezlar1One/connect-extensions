@@ -130,6 +130,10 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
     in open floor don't register; only clicks on wall/furniture points do. Ideas: a pickable
     flat surface at slice height (e.g. a generated model via addTrimbimModel), or corners
     snapped from lines. For now the panel tells the user to click on points.
+    Tried `viewer.activateTool("reset")` when a review tool turns on (2026-12-11): made line
+    picking *worse* (only exact hits on points) – reverted. Whatever tool Connect had active
+    before (showed a "Face" snap marker) seemed to help picks reach the scan. Worth probing
+    which tool/snapTypes give snapping (ToolOptions.snapTypes; names not documented).
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
