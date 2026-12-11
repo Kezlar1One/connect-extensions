@@ -1,11 +1,11 @@
 // Slice viewer test – 3D Viewer extension.
-// Cutting box (viewer tool) + LAS file in the project -> stream the file, keep points in the box
+// Clip box (viewer tool) + LAS file in the project -> stream the file, keep points in the box
 // -> extract wall faces in the browser -> draw them over the scan as line markups.
 
 const $ = (id) => document.getElementById(id);
 let API = null;
 let token = null, tokenWaiter = null, apiBase = null;
-let currentBox = null;          // last cutting box (mm, position = centre)
+let currentBox = null;          // last clip box (mm, position = centre)
 let files = [];
 let drawnIds = [];
 let abort = null;
@@ -34,13 +34,13 @@ function updateRunButton() {
   $("btn-run").disabled = !(currentBox && src && !src.problem) || !!abort;
 }
 
-// ---------------------------------------------------------------- cutting box
+// ---------------------------------------------------------------- clip box
 function showBox(update) {
   const b = update && update.sectionBox;
   if (!b) return;
   if (update.action === "removed") {
     currentBox = null;
-    fill("box", [["Status", "cutting box removed"]]);
+    fill("box", [["Status", "clip box removed"]]);
     updateRunButton();
     return;
   }
@@ -600,7 +600,7 @@ $("btn-run").addEventListener("click", async () => {
     lastCut = { xy: cut.xy, z: cut.z };
     $("btn-save").disabled = nKept === 0;
     log(`${srcName}: read ${cut.pointsRead.toLocaleString()} points (${fmtBytes(cut.bytesRead)}) in ${((t1 - t0) / 1000).toFixed(1)} s; kept ${nKept.toLocaleString()}`);
-    if (nKept < 100) throw new Error(`only ${nKept} points inside the cutting box – check the box covers the scan.`);
+    if (nKept < 100) throw new Error(`only ${nKept} points inside the clip box – check the box covers the scan.`);
     $("run-status").textContent = `Extracting walls from ${nKept.toLocaleString()} points…`;
     await new Promise((r) => setTimeout(r, 30));   // let the UI update
     $("progress").hidden = false; $("progress").removeAttribute("value");   // moving bar while extracting

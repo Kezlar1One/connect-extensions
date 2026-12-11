@@ -20,6 +20,8 @@ extraction work. Read this first in every session.
   duplicate them in extension panels.
 - **Assume the user's data is accurate.** Small offsets near walls are usually real objects
   (pictures, TVs), not scan misalignment.
+- **Use Connect's own names** in the UI and when talking to the user: "clip box" (not
+  cutting/section box), and so on, even if the user uses other words in conversation.
 - **Panel text:** no small explanatory text under controls unless it's an error; put
   explanations behind a hover/? tooltip.
 - **Faces only.** Digitise wall faces that are visible; no wall-thickness assumptions.

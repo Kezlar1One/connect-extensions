@@ -48,10 +48,10 @@
     .legend i { display: inline-block; width: 14px; height: 3px; margin-right: 4px; vertical-align: middle; }
   </style>
   <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
-  <script src="lasstream.js?v=202612111407"></script>
-  <script src="lazstream.js?v=202612111407"></script>
-  <script src="rcstream.js?v=202612111407"></script>
-  <script src="extract.js?v=202612111407"></script>
+  <script src="lasstream.js?v=202612111410"></script>
+  <script src="lazstream.js?v=202612111410"></script>
+  <script src="rcstream.js?v=202612111410"></script>
+  <script src="extract.js?v=202612111410"></script>
 </head>
 <body>
   <main>
@@ -76,7 +76,7 @@
     </ol>
       </div>
     </div>
-    <dl id="box"><dt>Waiting for a cutting box…</dt></dl>
+    <dl id="box"><dt>Waiting for a clip box…</dt></dl>
 
     <h2>2. Use Point Cloud</h2>
     <div class="row">
@@ -93,7 +93,7 @@
       <button id="btn-save" type="button" class="secondary" disabled>Download slice</button>
     </div>
     <progress id="progress" max="1" value="0" hidden></progress>
-    <p id="run-status" class="muted small">Needs a cutting box and a point cloud.</p>
+    <p id="run-status" class="muted small">Needs a clip box and a point cloud.</p>
     <dl id="result" hidden></dl>
     <p class="small">Draw lines
       <select id="line-depth">
@@ -136,6 +136,6 @@
     <h2>Event log</h2>
     <ol id="log" class="log"></ol>
   </main>
-  <script src="app.js?v=202612111407"></script>
+  <script src="app.js?v=202612111410"></script>
 </body>
 </html>
