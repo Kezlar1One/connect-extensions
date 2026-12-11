@@ -31,6 +31,9 @@
     .card .title { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
     .card .row { margin-top: 8px; }
     .btn-danger { background: #b11f20; color: #fff; border: 0; }
+    .seg { display: inline-flex; gap: 2px; padding: 2px; margin-bottom: 8px; background: #fff; border: 1px solid #e3c4c4; border-radius: 7px; }
+    .seg button { padding: 4px 10px; font-size: 12px; border: 0; border-radius: 5px; background: transparent; color: #3d4556; }
+    .seg button[aria-pressed="true"] { background: #b11f20; color: #fff; }
     .changes { list-style: none; padding: 0; margin: 6px 0; }
     .changes li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-bottom: 4px; background: #f7f8fa; border-radius: 6px; font-size: 13px; }
     .changes li span { flex: 1; }
@@ -38,10 +41,10 @@
     .legend i { display: inline-block; width: 14px; height: 3px; margin-right: 4px; vertical-align: middle; }
   </style>
   <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
-  <script src="lasstream.js?v=202612111331"></script>
-  <script src="lazstream.js?v=202612111331"></script>
-  <script src="rcstream.js?v=202612111331"></script>
-  <script src="extract.js?v=202612111331"></script>
+  <script src="lasstream.js?v=202612111334"></script>
+  <script src="lazstream.js?v=202612111334"></script>
+  <script src="rcstream.js?v=202612111334"></script>
+  <script src="extract.js?v=202612111334"></script>
 </head>
 <body>
   <main>
@@ -119,6 +122,6 @@
     <h2>Event log</h2>
     <ol id="log" class="log"></ol>
   </main>
-  <script src="app.js?v=202612111331"></script>
+  <script src="app.js?v=202612111334"></script>
 </body>
 </html>
