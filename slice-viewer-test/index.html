@@ -18,6 +18,13 @@
     progress { width: 100%; height: 10px; }
     .legend span { display: inline-block; margin-right: 10px; font-size: 12px; }
     #result dd, #box dd { word-break: normal; overflow-wrap: break-word; }
+    .tbc { margin: 8px 0; }
+    .tbc summary { cursor: pointer; font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+    .filebtn { display: inline-block; padding: 6px 12px; border: 1px solid #0a5bd3; border-radius: 6px; color: #0a5bd3; cursor: pointer; font-size: 13px; }
+    .map { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+    .map th { text-align: left; font-weight: 600; color: #4a5263; padding: 4px; border-bottom: 1px solid #e3e6eb; }
+    .map td { padding: 4px; }
+    .map select { width: 100%; }
     .help-wrap { position: relative; }
     .help-title { display: inline-flex; align-items: center; gap: 8px; cursor: help; }
     .help-btn { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid #b9c0cc; background: #fff; color: #3d4556; font-size: 12px; font-weight: 700; line-height: 1; cursor: help; }
@@ -48,10 +55,10 @@
     .legend i { display: inline-block; width: 14px; height: 3px; margin-right: 4px; vertical-align: middle; }
   </style>
   <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
-  <script src="lasstream.js?v=202612111430"></script>
-  <script src="lazstream.js?v=202612111430"></script>
-  <script src="rcstream.js?v=202612111430"></script>
-  <script src="extract.js?v=202612111430"></script>
+  <script src="lasstream.js?v=202612111500"></script>
+  <script src="lazstream.js?v=202612111500"></script>
+  <script src="rcstream.js?v=202612111500"></script>
+  <script src="extract.js?v=202612111500"></script>
 </head>
 <body>
   <main>
@@ -94,6 +101,20 @@
       <button id="btn-dxf" type="button" class="secondary" disabled>Download DXF</button>
       <button id="btn-save-tc" type="button" class="secondary" disabled>Save to Connect</button>
     </div>
+    <details id="tbc" class="tbc">
+      <summary>TBC feature codes <button type="button" class="help-btn" title="Load your FXL and choose a feature code for each line type. The export is a point file (P,N,E,Elev,Code) with string numbers (W1, W2…); run Process Feature Codes in TBC to rebuild the lines with your layers and line styles.">?</button></summary>
+      <div class="row">
+        <label class="secondary filebtn">Load FXL…<input id="fxl-file" type="file" accept=".fxl,.xml" hidden></label>
+        <span id="fxl-name" class="muted small"></span>
+      </div>
+      <table id="fxl-map" class="map" hidden>
+        <thead><tr><th>Line type</th><th>Feature code</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="row">
+        <button id="btn-csv" type="button" class="secondary" disabled>Download coded points (CSV)</button>
+      </div>
+    </details>
     <progress id="progress" max="1" value="0" hidden></progress>
     <p id="run-status" class="muted small">Needs a clip box and a point cloud.</p>
     <dl id="result" hidden></dl>
@@ -138,6 +159,6 @@
     <h2>Event log</h2>
     <ol id="log" class="log"></ol>
   </main>
-  <script src="app.js?v=202612111430"></script>
+  <script src="app.js?v=202612111500"></script>
 </body>
 </html>

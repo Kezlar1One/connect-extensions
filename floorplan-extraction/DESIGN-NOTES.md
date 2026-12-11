@@ -110,7 +110,12 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
     line code + instance number), alongside the DXF for CAD. DXF alone can't hold features;
     TBC can assign a feature to an imported linestring by hand (line properties). FXL is a
     text/XML library, so the extension could read the user's FXL to offer its line codes in
-    the mapping step (needs a sample FXL to confirm). Next: test a small coded CSV in TBC.
+    the mapping step. **Built (test) 2026-12-11:** step 3 "TBC feature codes": Load FXL → map
+    each line type to an FXL line code (pre-mapped when the feature's layer is one of our
+    FP- layers; mapping remembered in the browser) → Download coded points (CSV, P,N,E,Elev,Code,
+    code + string number, chained polylines). Needs a TBC Process Feature Codes test.
+    **To do (user):** finalise the ~5 output line types/layers and their names, and ship a
+    **default .FXL** matching them, so users without their own library can use ours.
 19. **Enter on the first Remove** (2026-12-11) – keyboard focus stays in the viewer after a
     pick until the user has clicked in the panel once; after that the panel can pull focus
     back and Enter works. Ideas: (a) habit: turn tools on with the panel button (counts as

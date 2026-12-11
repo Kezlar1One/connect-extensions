@@ -493,6 +493,7 @@ function renderReview(note) {
   $("btn-rerun").disabled = !lastCut || !review.changes.length;
   $("btn-dxf").disabled = !lastDraw || !shown.length;
   $("btn-save-tc").disabled = !lastDraw || !shown.length;
+  if (typeof updateCsvButton === "function") updateCsvButton();
 }
 for (const b of document.querySelectorAll(".mode[data-mode]")) b.addEventListener("click", () => setMode(b.dataset.mode));
 $("rv-show-removed").addEventListener("change", async () => {
@@ -704,6 +705,113 @@ function sliceZ() {
   sample.sort((a, b) => a - b);
   return sample[sample.length >> 1];
 }
+// ---------------------------------------------------------------- TBC feature codes (coded points)
+// The user loads their FXL; each of our line types maps to one of its line feature codes.
+// Export = points at every vertex, code + string number (W1, W2…), for TBC's Process Feature Codes.
+const LINE_TYPES = [
+  ["fitted", "Wall face"], ["assumed", "Assumed (gap/corner)"], ["proposed", "Proposal"],
+  ["doorway", "Doorway gap"], ["isolated", "Check (furniture?)"], ["object", "Wall-hung object"],
+];
+let fxl = null;            // { name, features: [{ code, name, layer }] }
+let codeMap = {};          // kind -> FXL code ("" = not exported)
+try { codeMap = JSON.parse(localStorage.getItem("fp-codemap") || "{}"); } catch (e) { codeMap = {}; }
+function parseFxl(text) {
+  const doc = new DOMParser().parseFromString(text, "application/xml");
+  if (doc.getElementsByTagName("parsererror").length) throw new Error("not a readable FXL (XML) file");
+  const features = [...doc.getElementsByTagNameNS("*", "LineFeatureDefinition")].map((e) => ({
+    code: e.getAttribute("Code"), name: e.getAttribute("Name") || "", layer: e.getAttribute("Layer") || "" }))
+    .filter((f) => f.code);
+  if (!features.length) throw new Error("no line features found in that FXL");
+  return features;
+}
+function renderMap() {
+  const tb = $("fxl-map").querySelector("tbody");
+  tb.innerHTML = "";
+  $("fxl-map").hidden = !fxl;
+  if (!fxl) { $("btn-csv").disabled = true; return; }
+  for (const [kind, label] of LINE_TYPES) {
+    const tr = document.createElement("tr");
+    const td1 = document.createElement("td"); td1.textContent = label;
+    const sel = document.createElement("select");
+    sel.append(new Option("— not exported —", ""));
+    for (const f of fxl.features) sel.append(new Option(`${f.code} – ${f.name}`, f.code));
+    sel.value = fxl.features.some((f) => f.code === codeMap[kind]) ? codeMap[kind] : "";
+    sel.onchange = () => { codeMap[kind] = sel.value; try { localStorage.setItem("fp-codemap", JSON.stringify(codeMap)); } catch (e) { /* ignore */ } updateCsvButton(); };
+    const td2 = document.createElement("td"); td2.append(sel);
+    tr.append(td1, td2); tb.append(tr);
+  }
+  updateCsvButton();
+}
+function updateCsvButton() {
+  $("btn-csv").disabled = !fxl || !lastDraw || !shown.length || !LINE_TYPES.some(([k]) => codeMap[k]);
+}
+$("fxl-file").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  try {
+    const features = parseFxl(await file.text());
+    fxl = { name: file.name, features };
+    // pre-map: an FXL feature whose layer is one of our DXF layers maps to that line type
+    for (const [kind] of LINE_TYPES) {
+      if (codeMap[kind] && features.some((f) => f.code === codeMap[kind])) continue;
+      const hit = features.find((f) => f.layer === (DXF_LAYERS[kind] || [])[0]);
+      codeMap[kind] = hit ? hit.code : "";
+    }
+    $("fxl-name").textContent = `${file.name} · ${features.length} line feature(s)`;
+    log(`FXL: ${file.name} – line features ${features.map((f) => `${f.code} (${f.name}, layer ${f.layer})`).join(", ")}`);
+    renderMap();
+  } catch (err) {
+    fxl = null; renderMap();
+    $("fxl-name").textContent = "";
+    $("run-status").textContent = `Error: ${err.message}`;
+    log(`ERROR FXL: ${err.message}`);
+  }
+  e.target.value = "";
+});
+// chain segments with the same code that share an end point into polylines
+function chainByCode(segs) {
+  const key = (p) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`;
+  const used = new Array(segs.length).fill(false), out = [];
+  for (let i = 0; i < segs.length; i++) {
+    if (used[i]) continue;
+    used[i] = true;
+    const code = segs[i].code, pts = [segs[i].p0, segs[i].p1];
+    for (let grew = true; grew;) {
+      grew = false;
+      for (let k = 0; k < segs.length; k++) {
+        if (used[k] || segs[k].code !== code) continue;
+        const s = segs[k], a = key(pts[0]), b = key(pts[pts.length - 1]);
+        if (key(s.p0) === b) pts.push(s.p1); else if (key(s.p1) === b) pts.push(s.p0);
+        else if (key(s.p1) === a) pts.unshift(s.p0); else if (key(s.p0) === a) pts.unshift(s.p1);
+        else continue;
+        used[k] = true; grew = true;
+      }
+    }
+    out.push({ code, pts });
+  }
+  return out;
+}
+$("btn-csv").addEventListener("click", () => {
+  if (!fxl || !lastDraw) return;
+  const segs = shown.map((x) => x.seg).filter((s) => codeMap[s.kind]).map((s) => ({ ...s, code: codeMap[s.kind] }));
+  const strings = chainByCode(segs);
+  const z = sliceZ(), count = {}, rows = [];
+  let id = 1;
+  for (const st of strings) {
+    count[st.code] = (count[st.code] || 0) + 1;
+    for (const p of st.pts) rows.push([id++, p[1].toFixed(4), p[0].toFixed(4), z.toFixed(4), `${st.code}${count[st.code]}`].join(","));
+  }
+  const t = new Date(), pad = (v) => String(v).padStart(2, "0");
+  const name = `floorplan-${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}-${pad(t.getHours())}${pad(t.getMinutes())}-PNEZD.csv`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([rows.join("\r\n") + "\r\n"], { type: "text/csv" }));
+  a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  const skipped = shown.length - segs.length;
+  log(`coded points: ${name} – ${rows.length} points in ${strings.length} line(s) (${Object.entries(count).map(([c, n]) => `${c}×${n}`).join(", ")}); ${skipped} line(s) of unmapped types left out`);
+});
+
 function buildDxf() {
   const segs = shown.map((x) => x.seg);
   const z = sliceZ();
