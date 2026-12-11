@@ -92,6 +92,12 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
     (b) leave mapping to TBC (it maps codes on import).
     A cheap first step for either: make export layer names configurable so they can equal
     the FXL codes.
+19. **Enter on the first Remove** (2026-12-11) – keyboard focus stays in the viewer after a
+    pick until the user has clicked in the panel once; after that the panel can pull focus
+    back and Enter works. Ideas: (a) habit: turn tools on with the panel button (counts as
+    that click); (b) probe `API.viewer.addIcon` – a ✓ icon placed beside the selected line in
+    the viewer, if Connect reports clicks on icons, could act as an in-viewer Remove button.
+    A popup button over the viewer or a fake click is not possible (browser/Connect limits).
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
