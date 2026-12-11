@@ -293,7 +293,7 @@ async function drawResult(result, zmm) {
   const all = result.lines.concat(result.proposals).filter((s) => !isRemoved(s));
   const ids = await addSegs(all.map((s) => ({ p0: s.p0, p1: s.p1, color: COLOURS[s.kind] || COLOURS.fitted })), zmm);
   shown = all.map((seg, i) => ({ seg, id: ids[i] }));
-  for (const c of review.changes) c.ids = await addSegs(notWallMarks(c.segs), zmm);
+  for (const c of review.changes) c.ids = (c.fresh || $("rv-show-removed").checked) ? await addSegs(notWallMarks(c.segs), zmm) : [];
   $("btn-clear").disabled = false;
   renderReview();
   return all.length;
@@ -329,7 +329,7 @@ async function confirmRemove() {
   await clearHighlight();
   await removeIds(ids);
   for (const i of idx) shown.splice(i, 1);
-  const c = { type: "notwall", segs, ids: [] };
+  const c = { type: "notwall", segs, ids: [], fresh: true };   // fresh = marked since the last re-run
   c.ids = await addSegs(notWallMarks(segs), lineZ());
   review.changes.push(c);
   review.sel = null;
@@ -463,11 +463,23 @@ function renderReview(note) {
   $("btn-rerun").disabled = !lastCut || !review.changes.length;
 }
 for (const b of document.querySelectorAll(".mode[data-mode]")) b.addEventListener("click", () => setMode(b.dataset.mode));
+$("rv-show-removed").addEventListener("change", async () => {
+  if (!lastDraw) return;
+  for (const c of review.changes) {
+    if (c.fresh) continue;
+    if ($("rv-show-removed").checked && !c.ids.length) c.ids = await addSegs(notWallMarks(c.segs), lineZ());
+    else if (!$("rv-show-removed").checked && c.ids.length) { await removeIds(c.ids); c.ids = []; }
+  }
+});
+// show which build is loaded, so it's clear when a GitHub update has arrived
+(() => { const sc = [...document.scripts].find((x) => /app\.js\?v=/.test(x.src)); const m = sc && sc.src.match(/v=(\d+)/);
+  if (m && $("build")) $("build").textContent = `build ${m[1].replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, "$3/$2 $4:$5")}`; })();
 $("btn-rerun").addEventListener("click", async () => {
   if (!lastCut || !lastDraw) return;
   const t = performance.now();
   const result = FloorplanExtract.extractFloorplan(lastCut.xy);
   lastDraw.result = result;
+  for (const c of review.changes) c.fresh = false;   // after a re-run, removed lines are hidden unless "Show removed"
   const n = await drawResult(result, lineZ());
   log(`re-run with ${review.changes.length} change(s): ${n} lines drawn in ${((performance.now() - t) / 1000).toFixed(1)} s (no new download)`);
 });

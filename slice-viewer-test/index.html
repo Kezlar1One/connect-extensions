@@ -47,16 +47,17 @@
     .legend i { display: inline-block; width: 14px; height: 3px; margin-right: 4px; vertical-align: middle; }
   </style>
   <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
-  <script src="lasstream.js?v=202612111336"></script>
-  <script src="lazstream.js?v=202612111336"></script>
-  <script src="rcstream.js?v=202612111336"></script>
-  <script src="extract.js?v=202612111336"></script>
+  <script src="lasstream.js?v=202612111340"></script>
+  <script src="lazstream.js?v=202612111340"></script>
+  <script src="rcstream.js?v=202612111340"></script>
+  <script src="extract.js?v=202612111340"></script>
 </head>
 <body>
   <main>
     <header>
       <h1>Slice viewer test</h1>
       <span id="status" class="pill pill-wait">Connecting…</span>
+      <span id="build" class="muted small"></span>
     </header>
 
     <div class="help-wrap">
@@ -123,6 +124,7 @@
       <details id="rv-changes">
         <summary>Show my changes (<span id="rv-count">0</span>)</summary>
         <ul id="rv-list" class="changes"></ul>
+        <label class="small"><input type="checkbox" id="rv-show-removed"> Show removed lines after a re-run</label>
       </details>
       <div class="row">
         <button id="btn-rerun" type="button" disabled>Re-run with changes</button>
@@ -133,6 +135,6 @@
     <h2>Event log</h2>
     <ol id="log" class="log"></ol>
   </main>
-  <script src="app.js?v=202612111336"></script>
+  <script src="app.js?v=202612111340"></script>
 </body>
 </html>
