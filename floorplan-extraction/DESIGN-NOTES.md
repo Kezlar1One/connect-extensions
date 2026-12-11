@@ -5,8 +5,10 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
 ## NEXT SESSION (agreed 2026-12-09)
 0. **Reality Capture tiles as a source** – BUILT 2026-12-11 (`slice-viewer-test/rcstream.js`),
    probe removed. Verified offline against a Potree 1.7 tileset built from Slice.las (split
-   hierarchy, rotated boxes): kept points identical to a brute-force filter. Live test in
-   Connect pending.
+   hierarchy, rotated boxes): kept points identical to a brute-force filter. **Live test 2026-12-11 (large cloud):**
+   146 tiles, 3.84 M points / 66 MB read, 1,224,086 kept (same as the 1.22 M from the
+   LowerFloorSubset.las stream), 13.8 s vs 71.4 s streaming the 2.3 GB LAS. About 4.8 MB/s,
+   so likely download-bound: try more parallel tile fetches.
 1. Back to the **core wall-finding logic** and improve it.
 2. Then decide **scope for user review**: whether and how users confirm or edit proposed /
    uncertain sections (ties to parked item 2).
