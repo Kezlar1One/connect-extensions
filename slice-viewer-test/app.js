@@ -134,7 +134,7 @@ async function listRealityCapture() {
 }
 $("btn-files").addEventListener("click", async () => {
   $("btn-files").disabled = true;
-  $("file-status").textContent = "Working…";
+  $("file-status").textContent = ""; $("file-status").hidden = true;
   sources = [];
   const notes = [];
   try {
@@ -174,9 +174,11 @@ $("btn-files").addEventListener("click", async () => {
   if (firstOk >= 0) sel.value = String(firstOk);
   sel.hidden = sources.length === 0;
   const nrc = sources.filter((s) => s.kind === "rc").length, nf = sources.length - nrc;
-  $("file-status").textContent = sources.length
-    ? `${nrc} Reality Capture cloud(s) in the viewer, ${nf} file(s) in Explorer.` + (notes.length ? ` (${notes.join("; ")})` : "")
-    : `Nothing found. Turn on a cloud in Reality Capture, or add a .las/.laz to Explorer.` + (notes.length ? ` (${notes.join("; ")})` : "");
+  log(`sources: ${nrc} Reality Capture cloud(s), ${nf} Explorer file(s)` + (notes.length ? ` (${notes.join("; ")})` : ""));
+  // text under the list only for problems
+  $("file-status").hidden = sources.length > 0;
+  $("file-status").textContent = sources.length ? "" :
+    "Nothing found. Turn on a cloud in Reality Capture, or add a .las/.laz to Explorer." + (notes.length ? ` (${notes.join("; ")})` : "");
   $("btn-files").disabled = false;
   updateRunButton();
 });
