@@ -228,6 +228,8 @@ $("btn-run").addEventListener("click", async () => {
     q: { x: b.rotationX || 0, y: b.rotationY || 0, z: b.rotationZ || 0, w: b.rotationW == null ? 1 : b.rotationW },
   };
   abort = new AbortController();
+  log(`box: Z ${m3(b.positionZ - b.sizeZ / 2)}…${m3(b.positionZ + b.sizeZ / 2)} m (${m3(b.sizeZ)} thick), ` +
+      `X ${m3(b.positionX - b.sizeX / 2)}…${m3(b.positionX + b.sizeX / 2)}, Y ${m3(b.positionY - b.sizeY / 2)}…${m3(b.positionY + b.sizeY / 2)}`);
   updateRunButton();
   $("btn-cancel").hidden = false;
   $("progress").hidden = false;
