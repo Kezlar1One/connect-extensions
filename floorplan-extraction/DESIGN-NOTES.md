@@ -71,6 +71,13 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
     (2026-12-11). Show only the thickness, and only if users end up defining it. Related idea:
     the tool may set its **own standard thickness** inside the user's box (e.g. always extract
     about 100 mm) so performance and results are consistent.
+18. **.FXL feature library integration** (2026-12-11) – linework should carry features so
+    TBC applies the right layers / line styles. Options, undecided:
+    (a) map FXL feature codes to our line types in Connect before running (user loads the
+    .FXL, picks a code for wall / glazing / assumed / proposed…), and export with those codes;
+    (b) leave mapping to TBC (it maps codes on import).
+    A cheap first step for either: make export layer names configurable so they can equal
+    the FXL codes.
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
