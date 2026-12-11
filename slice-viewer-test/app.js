@@ -237,6 +237,7 @@ const lineZ = () => lastDraw.topmm - Number($("line-depth").value);
 // changes: [{ type: "notwall", seg, ids }]; shown: [{ seg, id }] = lines currently drawn
 const review = { mode: "review", sel: null, hl: [], changes: [] };
 let shown = [];
+let focusLogged = false;
 const KIND_LABEL = { fitted: "Wall face", assumed: "Assumed", proposed: "Proposal", doorway: "Doorway gap",
   isolated: "Check (furniture?)", object: "Wall-hung object" };
 const segLen = (s) => Math.hypot(s.p1[0] - s.p0[0], s.p1[1] - s.p0[1]);
@@ -355,6 +356,12 @@ function renderReview() {
     const rm = el("button", "btn-danger"); rm.type = "button"; rm.innerHTML = "Remove <kbd>Enter</kbd>"; rm.onclick = confirmRemove;
     const cx = el("button", "secondary"); cx.type = "button"; cx.innerHTML = "Cancel <kbd>Esc</kbd>"; cx.onclick = cancelSelection;
     row.append(rm, cx); card.append(row);
+    // try to pull keyboard focus into the panel so Enter works straight after a pick in the viewer
+    // (Chrome may refuse focus for a frame the user hasn't clicked; logged so we can see)
+    setTimeout(() => {
+      try { window.focus(); rm.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+      if (!focusLogged) { focusLogged = true; log(`keyboard focus after pick: ${document.hasFocus() ? "panel has it – Enter works" : "viewer kept it – click the panel first"}`); }
+    }, 0);
   }
   $("rv-count").textContent = String(review.changes.length);
   const list = $("rv-list"); list.innerHTML = "";
