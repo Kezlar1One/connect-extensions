@@ -213,19 +213,175 @@ async function clearLines() {
   drawnIds = [];
 }
 
+// ---------------------------------------------------------------- markups helpers
+const toMk = (p0, p1, z, color) => ({
+  start: { positionX: p0[0] * 1000, positionY: p0[1] * 1000, positionZ: z },
+  end: { positionX: p1[0] * 1000, positionY: p1[1] * 1000, positionZ: z }, color,
+});
+async function addSegs(segs, z) {
+  if (!segs.length) return [];
+  const added = await API.markup.addLineMarkups(segs.map((s) => toMk(s.p0, s.p1, z, s.color)));
+  const ids = (added || []).map((a) => a && a.id);
+  drawnIds.push(...ids.filter((x) => x !== undefined));
+  return ids;
+}
+async function removeIds(ids) {
+  const real = (ids || []).filter((x) => x !== undefined);
+  if (!real.length) return;
+  try { await API.markup.removeMarkups(real); } catch (e) { log(`ERROR removing markups: ${e.message || e}`); }
+  drawnIds = drawnIds.filter((x) => !real.includes(x));
+}
+const lineZ = () => lastDraw.topmm - Number($("line-depth").value);
+
+// ---------------------------------------------------------------- review state (test: Not a wall)
+// changes: [{ type: "notwall", seg, ids }]; shown: [{ seg, id }] = lines currently drawn
+const review = { mode: "review", sel: null, hl: [], changes: [] };
+let shown = [];
+const KIND_LABEL = { fitted: "Wall face", assumed: "Assumed", proposed: "Proposal", doorway: "Doorway gap",
+  isolated: "Check (furniture?)", object: "Wall-hung object" };
+const segLen = (s) => Math.hypot(s.p1[0] - s.p0[0], s.p1[1] - s.p0[1]);
+const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.02;
+const sameSeg = (a, b) => (near(a.p0, b.p0) && near(a.p1, b.p1)) || (near(a.p0, b.p1) && near(a.p1, b.p0));
+const isRemoved = (s) => review.changes.some((c) => c.type === "notwall" && sameSeg(c.seg, s));
+function distToSeg(x, y, s) {
+  const [ax, ay] = s.p0, [bx, by] = s.p1;
+  const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+  const t = L2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)) : 0;
+  return Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
+}
+// grey dashes along the removed line, red cross at its middle
+function notWallMarks(seg) {
+  const L = segLen(seg), n = Math.max(3, Math.round(L / 0.15));
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const t0 = k / n, t1 = (k + 0.6) / n;
+    out.push({ p0: [seg.p0[0] + (seg.p1[0] - seg.p0[0]) * t0, seg.p0[1] + (seg.p1[1] - seg.p0[1]) * t0],
+               p1: [seg.p0[0] + (seg.p1[0] - seg.p0[0]) * t1, seg.p0[1] + (seg.p1[1] - seg.p0[1]) * t1],
+               color: { r: 107, g: 114, b: 128, a: 255 } });
+  }
+  const mx = (seg.p0[0] + seg.p1[0]) / 2, my = (seg.p0[1] + seg.p1[1]) / 2, h = Math.min(0.12, L * 0.15);
+  const red = { r: 214, g: 39, b: 40, a: 255 };
+  out.push({ p0: [mx - h, my - h], p1: [mx + h, my + h], color: red }, { p0: [mx - h, my + h], p1: [mx + h, my - h], color: red });
+  return out;
+}
+
 async function drawResult(result, zmm) {
   await clearLines();
-  const all = result.lines.concat(result.proposals);
-  const markups = all.map((s) => ({
-    start: { positionX: s.p0[0] * 1000, positionY: s.p0[1] * 1000, positionZ: zmm },
-    end: { positionX: s.p1[0] * 1000, positionY: s.p1[1] * 1000, positionZ: zmm },
-    color: COLOURS[s.kind] || COLOURS.fitted,
-  }));
-  const added = await API.markup.addLineMarkups(markups);
-  drawnIds = (added || []).map((a) => a.id).filter((x) => x !== undefined);
+  review.sel = null; review.hl = [];
+  const all = result.lines.concat(result.proposals).filter((s) => !isRemoved(s));
+  const ids = await addSegs(all.map((s) => ({ p0: s.p0, p1: s.p1, color: COLOURS[s.kind] || COLOURS.fitted })), zmm);
+  shown = all.map((seg, i) => ({ seg, id: ids[i] }));
+  for (const c of review.changes) c.ids = await addSegs(notWallMarks(c.seg), zmm);
   $("btn-clear").disabled = false;
-  return markups.length;
+  renderReview();
+  return all.length;
 }
+
+async function clearHighlight() {
+  if (review.hl.length) await removeIds(review.hl);
+  review.hl = [];
+}
+async function selectLine(i, dist) {
+  await clearHighlight();
+  review.sel = { i, dist };
+  const s = shown[i].seg, L = segLen(s) || 1;
+  const nx = -(s.p1[1] - s.p0[1]) / L * 0.012, ny = (s.p1[0] - s.p0[0]) / L * 0.012;
+  const red = { r: 214, g: 39, b: 40, a: 255 };
+  review.hl = await addSegs([0, 1, -1].map((k) => ({
+    p0: [s.p0[0] + k * nx, s.p0[1] + k * ny], p1: [s.p1[0] + k * nx, s.p1[1] + k * ny], color: red })), lineZ());
+  renderReview();
+}
+async function confirmRemove() {
+  if (!review.sel) return;
+  const { i } = review.sel;
+  const { seg, id } = shown[i];
+  await clearHighlight();
+  await removeIds([id]);
+  shown.splice(i, 1);
+  const c = { type: "notwall", seg, ids: [] };
+  c.ids = await addSegs(notWallMarks(seg), lineZ());
+  review.changes.push(c);
+  review.sel = null;
+  log(`not a wall: removed ${KIND_LABEL[seg.kind] || seg.kind} ${segLen(seg).toFixed(2)} m`);
+  renderReview();
+}
+async function cancelSelection() {
+  await clearHighlight();
+  review.sel = null;
+  renderReview();
+}
+async function undoChange(c) {
+  if (!c) return;
+  await removeIds(c.ids);
+  review.changes = review.changes.filter((x) => x !== c);
+  const [id] = await addSegs([{ p0: c.seg.p0, p1: c.seg.p1, color: COLOURS[c.seg.kind] || COLOURS.fitted }], lineZ());
+  shown.push({ seg: c.seg, id });
+  if (review.sel) await cancelSelection();
+  log(`undo: put back ${KIND_LABEL[c.seg.kind] || c.seg.kind} ${segLen(c.seg).toFixed(2)} m`);
+  renderReview();
+}
+async function setMode(m) {
+  if (review.sel) await cancelSelection();
+  review.mode = m;
+  renderReview();
+}
+function onPick(d) {
+  if (review.mode !== "notwall" || !lastDraw || !d || !d.position || !shown.length) return;
+  const { x, y } = d.position;
+  let best = -1, bestD = Infinity;
+  shown.forEach((s, i) => { const dd = distToSeg(x, y, s.seg); if (dd < bestD) { bestD = dd; best = i; } });
+  if (best >= 0) selectLine(best, bestD);
+}
+
+function renderReview() {
+  $("review").hidden = !lastDraw;
+  for (const b of document.querySelectorAll(".mode[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === review.mode));
+  const card = $("rv-card");
+  card.className = "card" + (review.mode === "notwall" ? " notwall" : "");
+  card.innerHTML = "";
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  if (review.mode === "review") {
+    card.append(el("div", "title", "Pick a tool"),
+      el("div", "muted", "This test has Not a wall. Proposal review and the other tools come next."));
+  } else if (!review.sel) {
+    card.append(el("div", "title", "Click a line that isn't a wall"),
+      el("div", "muted", "Click on or near it in the viewer – the nearest line is picked. Esc or 1 to stop."));
+  } else {
+    const s = shown[review.sel.i].seg;
+    card.append(el("div", "title", `Selected: ${KIND_LABEL[s.kind] || s.kind} · ${segLen(s).toFixed(2)} m`),
+      el("div", "muted", `Highlighted red in the viewer (your click was ${(review.sel.dist * 1000).toFixed(0)} mm away). Wrong line? Click again nearer the right one.`));
+    const row = el("div", "row");
+    const rm = el("button", "btn-danger"); rm.type = "button"; rm.innerHTML = "Remove <kbd>Enter</kbd>"; rm.onclick = confirmRemove;
+    const cx = el("button", "secondary"); cx.type = "button"; cx.innerHTML = "Cancel <kbd>Esc</kbd>"; cx.onclick = cancelSelection;
+    row.append(rm, cx); card.append(row);
+  }
+  $("rv-count").textContent = String(review.changes.length);
+  const list = $("rv-list"); list.innerHTML = "";
+  review.changes.forEach((c, k) => {
+    const li = el("li");
+    li.append(el("span", null, `${k + 1}. Not a wall · ${KIND_LABEL[c.seg.kind] || c.seg.kind} ${segLen(c.seg).toFixed(2)} m`));
+    const u = el("button", "secondary", "Undo"); u.type = "button"; u.onclick = () => undoChange(c);
+    li.append(u); list.append(li);
+  });
+  $("btn-rerun").disabled = !lastCut || !review.changes.length;
+}
+for (const b of document.querySelectorAll(".mode[data-mode]")) b.addEventListener("click", () => setMode(b.dataset.mode));
+$("btn-rerun").addEventListener("click", async () => {
+  if (!lastCut || !lastDraw) return;
+  const t = performance.now();
+  const result = FloorplanExtract.extractFloorplan(lastCut.xy);
+  lastDraw.result = result;
+  const n = await drawResult(result, lineZ());
+  log(`re-run with ${review.changes.length} change(s): ${n} lines drawn in ${((performance.now() - t) / 1000).toFixed(1)} s (no new download)`);
+});
+document.addEventListener("keydown", (e) => {
+  if (!lastDraw || /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.key === "Enter" && review.sel) { e.preventDefault(); confirmRemove(); }
+  else if (e.key === "Escape") { if (review.sel) cancelSelection(); else setMode("review"); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undoChange(review.changes[review.changes.length - 1]); }
+  else if (e.key === "1") setMode("review");
+  else if (e.key === "2") setMode("notwall");
+});
 
 $("btn-run").addEventListener("click", async () => {
   const src = sources[Number($("file").value)];
@@ -302,6 +458,8 @@ $("btn-run").addEventListener("click", async () => {
     const result = FloorplanExtract.extractFloorplan(cut.xy);
     const t2 = performance.now();
     // draw just under the top of the box, so lines sit above the slice's points in top view
+    if (review.changes.length) log(`new slice: ${review.changes.length} change(s) from the last run cleared`);
+    review.changes = []; review.mode = "review";
     lastDraw = { result, topmm: b.positionZ + b.sizeZ / 2 };
     const n = await drawResult(result, lastDraw.topmm - Number($("line-depth").value));
     const r = result.report;
@@ -334,7 +492,12 @@ $("line-depth").addEventListener("change", async () => {
   log(`redrew ${n} lines ${d ? `${d} mm below` : "at"} the box top`);
 });
 $("btn-cancel").addEventListener("click", () => { if (abort) abort.abort(); });
-$("btn-clear").addEventListener("click", async () => { await clearLines(); log("lines cleared"); });
+$("btn-clear").addEventListener("click", async () => {
+  await clearLines();
+  shown = []; review.sel = null; review.hl = []; review.mode = "review"; lastDraw = null;
+  renderReview();
+  log("lines cleared");
+});
 
 
 // ---------------------------------------------------------------- download the slice as LAS 1.2
@@ -381,6 +544,7 @@ function onEvent(event, args) {
   const data = args && args.data;
   switch (event) {
     case "viewer.onSectionBoxChanged": showBox(data); break;
+    case "viewer.onPicked": onPick(data); break;
     case "extension.accessToken":
       if (isToken(data)) {
         token = data;

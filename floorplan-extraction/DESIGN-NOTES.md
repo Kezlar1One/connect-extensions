@@ -34,6 +34,11 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
    **2026-12-11:** after a run the user **chooses**: export the DXF straight away (finish in CAD)
    or refine in the tool first (accept/reject proposals plus the click modes), with export
    available at any point. Mock-up: design canvas "Floorplan review tool mock-up".
+   **Built (test) 2026-12-11:** "4. Review" in slice-viewer-test with **Not a wall** only:
+   pick → nearest drawn line highlighted (3 parallel red markups) → Remove (Enter) / Cancel (Esc)
+   → grey dashes + red cross; change list with Undo (Ctrl+Z); Re-run on cached points keeps
+   removals (matched by geometry, 2 cm). Keys: 1 review, 2 not a wall. A new cut clears changes.
+   Not yet tested live in Connect.
 3. **Doorways** – currently left as gaps; users will want different behaviour. Gap width
    alone is not a reliable door test (a door-sized gap at x≈3.65 was wall).
 4. **Context over fixed distances** – remaining numeric limits to convert to context rules
