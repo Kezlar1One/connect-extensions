@@ -215,6 +215,20 @@ async function clearLines() {
   drawnIds = [];
 }
 
+// ---------------------------------------------------------------- extraction in a background worker
+// (falls back to running in the panel if workers aren't available)
+let worker = null;
+const buildV = (() => { const sc = [...document.scripts].find((x) => /app\.js\?v=/.test(x.src)); const m = sc && sc.src.match(/v=(\d+)/); return m ? m[1] : ""; })();
+function runExtraction(xy) {
+  try { if (!worker) worker = new Worker(`extract-worker.js?v=${buildV}`); } catch (e) { worker = null; }
+  if (!worker) return Promise.resolve(FloorplanExtract.extractFloorplan(xy));
+  return new Promise((resolve, reject) => {
+    worker.onmessage = (e) => (e.data.ok ? resolve(e.data.result) : reject(new Error(e.data.error)));
+    worker.onerror = (e) => { worker = null; log(`extraction worker failed (${e.message || "error"}) – running in the panel`); resolve(FloorplanExtract.extractFloorplan(xy)); };
+    worker.postMessage({ xy: xy.slice(), v: buildV });
+  });
+}
+
 // ---------------------------------------------------------------- markups helpers
 const toMk = (p0, p1, z, color) => ({
   start: { positionX: p0[0] * 1000, positionY: p0[1] * 1000, positionZ: z },
@@ -485,12 +499,23 @@ window.addEventListener("unhandledrejection", (e) => log(`ERROR ${e.reason && e.
   if (m && $("build")) $("build").textContent = `build ${m[1].replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, "$3/$2 $4:$5")}`; })();
 $("btn-rerun").addEventListener("click", async () => {
   if (!lastCut || !lastDraw) return;
+  const btn = $("btn-rerun"), bar = $("rv-progress");
+  btn.disabled = true; btn.textContent = "Re-running…"; bar.hidden = false;
   const t = performance.now();
-  const result = FloorplanExtract.extractFloorplan(lastCut.xy);
-  lastDraw.result = result;
-  for (const c of review.changes) c.fresh = false;   // after a re-run, removed lines are hidden unless "Show removed"
-  const n = await drawResult(result, lineZ());
-  log(`re-run with ${review.changes.length} change(s): ${n} lines drawn in ${((performance.now() - t) / 1000).toFixed(1)} s (no new download)`);
+  try {
+    await new Promise((r) => setTimeout(r, 30));   // let the button change paint first
+    const result = await runExtraction(lastCut.xy);
+    btn.textContent = "Drawing lines…";
+    lastDraw.result = result;
+    for (const c of review.changes) c.fresh = false;   // after a re-run, removed lines are hidden unless "Show removed"
+    const n = await drawResult(result, lineZ());
+    log(`re-run with ${review.changes.length} change(s): ${n} lines drawn in ${((performance.now() - t) / 1000).toFixed(1)} s (no new download)`);
+  } catch (e) {
+    log(`ERROR re-run: ${e.message || e}`);
+  } finally {
+    btn.textContent = "Re-run with changes"; bar.hidden = true;
+    renderReview();
+  }
 });
 document.addEventListener("keydown", (e) => {
   if (!lastDraw || /^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
@@ -578,7 +603,8 @@ $("btn-run").addEventListener("click", async () => {
     if (nKept < 100) throw new Error(`only ${nKept} points inside the cutting box – check the box covers the scan.`);
     $("run-status").textContent = `Extracting walls from ${nKept.toLocaleString()} points…`;
     await new Promise((r) => setTimeout(r, 30));   // let the UI update
-    const result = FloorplanExtract.extractFloorplan(cut.xy);
+    $("progress").hidden = false; $("progress").removeAttribute("value");   // moving bar while extracting
+    const result = await runExtraction(cut.xy);
     const t2 = performance.now();
     // draw just under the top of the box, so lines sit above the slice's points in top view
     if (review.changes.length) log(`new slice: ${review.changes.length} change(s) from the last run cleared`);

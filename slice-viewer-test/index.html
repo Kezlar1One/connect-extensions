@@ -48,10 +48,10 @@
     .legend i { display: inline-block; width: 14px; height: 3px; margin-right: 4px; vertical-align: middle; }
   </style>
   <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
-  <script src="lasstream.js?v=202612111402"></script>
-  <script src="lazstream.js?v=202612111402"></script>
-  <script src="rcstream.js?v=202612111402"></script>
-  <script src="extract.js?v=202612111402"></script>
+  <script src="lasstream.js?v=202612111407"></script>
+  <script src="lazstream.js?v=202612111407"></script>
+  <script src="rcstream.js?v=202612111407"></script>
+  <script src="extract.js?v=202612111407"></script>
 </head>
 <body>
   <main>
@@ -129,12 +129,13 @@
       <div class="row">
         <button id="btn-rerun" type="button" disabled>Re-run with changes</button>
       </div>
+      <progress id="rv-progress" hidden></progress>
       <p class="muted small">Keys (click this panel first): 1 Not a wall on/off · Enter confirm · Esc cancel · Ctrl+Z undo</p>
     </section>
 
     <h2>Event log</h2>
     <ol id="log" class="log"></ol>
   </main>
-  <script src="app.js?v=202612111402"></script>
+  <script src="app.js?v=202612111407"></script>
 </body>
 </html>
