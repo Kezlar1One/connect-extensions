@@ -53,6 +53,15 @@ function showBox(update) {
     ["Y range (m)", `${m3(b.positionY - b.sizeY / 2)} … ${m3(b.positionY + b.sizeY / 2)}`],
     ["Rotation", `${yaw.toFixed(2)}° about Z`],
   ]);
+  // gentle hint on thickness (mm): thin slices are sparse, thick ones slow and catch furniture
+  const t = b.sizeZ;
+  const hint = t < 30 ? "Very thin – walls may come out patchy. About 100 mm works well."
+    : t > 300 ? "Thick slice – slower, and furniture and sills get mixed in. About 100 mm works well."
+    : "";
+  if (hint) {
+    const dd = document.createElement("dd"); dd.className = "warn"; dd.textContent = hint;
+    $("box").append(dd);
+  }
   updateRunButton();
 }
 
