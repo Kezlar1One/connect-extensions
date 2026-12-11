@@ -21,6 +21,10 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
      along or just beside a longer wall.
    - Many small segments along one line (fitted pieces + gaps) made "Not a wall" painful:
      consider clicking selects the **whole wall** (all its segments), not one piece.
+   - **Grow a selection to connected short stubs (user, 2026-12-11):** when a line is
+     selected for Not a wall, also pick up the short perpendicular pieces joined to its ends
+     (the little returns/corners hanging off it). Probably unnecessary once the short-wall
+     rule is tightened; decide after that.
 2. Then decide **scope for user review**: whether and how users confirm or edit proposed /
    uncertain sections (ties to parked item 2).
 
