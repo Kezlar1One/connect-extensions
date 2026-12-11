@@ -48,6 +48,10 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
    Not yet tested live in Connect.
 3. **Doorways** – currently left as gaps; users will want different behaviour. Gap width
    alone is not a reliable door test (a door-sized gap at x≈3.65 was wall).
+   **Reminder (2026-12-11):** user to supply Australian standard door sizes (leaf widths,
+   heights, frame/opening allowances; e.g. the common 720/770/820/870 × 2040 mm leaves, to be
+   confirmed) so door detection can use them – as a likely-size prior combined with context
+   (frame returns either side, door-height slice evidence), not as a fixed-width rule.
 4. **Context over fixed distances** – remaining numeric limits to convert to context rules
    (assumed gap/corner 0.30 m, proposal reach, object 15–100 mm & ≤ 2 m, step 15 mm,
    piece-break spacing, doorway width).
