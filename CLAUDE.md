@@ -16,7 +16,7 @@ extraction work. Read this first in every session.
     one list.
 - **Context over fixed distances.** Prefer rules based on relationships (which space a face
   looks into, what continues either side) over hard-coded metre values.
-- **Use Connect's own tools** for view management (cutting box, camera, visibility); don't
+- **Use Connect's own tools** for view management (clip box, camera, visibility); don't
   duplicate them in extension panels.
 - **Assume the user's data is accurate.** Small offsets near walls are usually real objects
   (pictures, TVs), not scan misalignment.
@@ -29,7 +29,7 @@ extraction work. Read this first in every session.
 ## Repo map
 - `hello-world/` – first test project extension.
 - `slice-loader-test/` – project extension: reads a LAS from the project and draws it.
-- `slice-viewer-test/` – 3D Viewer extension: cutting box → read points from a Reality Capture
+- `slice-viewer-test/` – 3D Viewer extension: clip box → read points from a Reality Capture
   cloud in the viewer (`rcstream.js`, Potree tiles) or stream LAS/LAZ from Explorer →
   extract walls in the browser (`extract.js`) → draw lines over the scan.
 - `floorplan-extraction/prototype/` – Python reference implementation (`extract.py`),
