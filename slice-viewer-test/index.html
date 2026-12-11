@@ -17,6 +17,12 @@
     .small { font-size: 12px; }
     progress { width: 100%; height: 10px; }
     .legend span { display: inline-block; margin-right: 10px; font-size: 12px; }
+    .help-wrap { position: relative; }
+    .help-title { display: inline-flex; align-items: center; gap: 8px; cursor: help; }
+    .help-btn { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid #b9c0cc; background: #fff; color: #3d4556; font-size: 12px; font-weight: 700; line-height: 1; cursor: help; }
+    .help-tip { display: none; position: absolute; z-index: 10; left: 0; right: 0; top: 100%; margin-top: -4px; padding: 10px 12px; background: #fff; border: 1px solid #cfd5de; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.14); }
+    .help-tip .steps { margin: 0; }
+    .help-wrap:hover .help-tip, .help-title:focus-within + .help-tip, .help-title:focus + .help-tip { display: block; }
     .steps { margin: 4px 0 8px; padding-left: 18px; }
     .steps li { margin-bottom: 4px; }
     .tb-icon { display: inline-flex; align-items: center; gap: 1px; padding: 1px 4px; border: 1px solid #ccd; border-radius: 4px; background: #f3f4f7; vertical-align: middle; color: #333; font-size: 10px; }
@@ -41,10 +47,10 @@
     .legend i { display: inline-block; width: 14px; height: 3px; margin-right: 4px; vertical-align: middle; }
   </style>
   <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
-  <script src="lasstream.js?v=202612111334"></script>
-  <script src="lazstream.js?v=202612111334"></script>
-  <script src="rcstream.js?v=202612111334"></script>
-  <script src="extract.js?v=202612111334"></script>
+  <script src="lasstream.js?v=202612111336"></script>
+  <script src="lazstream.js?v=202612111336"></script>
+  <script src="rcstream.js?v=202612111336"></script>
+  <script src="extract.js?v=202612111336"></script>
 </head>
 <body>
   <main>
@@ -53,8 +59,11 @@
       <span id="status" class="pill pill-wait">Connecting…</span>
     </header>
 
-    <h2>1. Cutting box</h2>
-    <ol class="small steps">
+    <div class="help-wrap">
+      <h2 class="help-title" tabindex="0" aria-describedby="help-1">1. Set a Thin Clip Box
+        <button type="button" class="help-btn" aria-label="How to set the clip box" aria-describedby="help-1">?</button></h2>
+      <div id="help-1" class="help-tip" role="tooltip">
+        <ol class="small steps">
       <li>In the viewer toolbar, open the <b>scissors</b> menu
         <span class="tb-icon" title="Clip tools"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="7" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.6 15 17 4M15.4 15 7 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>&#9662;</span>
         and choose <b>Clip box</b>
@@ -63,6 +72,8 @@
       <li>Set desired horizontal extents.</li>
       <li>Already have a box? Nudge it slightly so this panel picks it up.</li>
     </ol>
+      </div>
+    </div>
     <dl id="box"><dt>Waiting for a cutting box…</dt></dl>
 
     <h2>2. Point cloud</h2>
@@ -122,6 +133,6 @@
     <h2>Event log</h2>
     <ol id="log" class="log"></ol>
   </main>
-  <script src="app.js?v=202612111334"></script>
+  <script src="app.js?v=202612111336"></script>
 </body>
 </html>
