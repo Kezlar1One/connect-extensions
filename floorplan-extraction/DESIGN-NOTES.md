@@ -80,6 +80,8 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
 16. **Set Concise mode** – user was told to ask Claude to switch its replies to Concise mode
     (2026-12-11). Raise this when the user is ready.
 17. **Production build: hide the cutting-box readout** (Slice Z / X / Y / rotation) in step 1
+    and the **extraction results table** (points, time, walls, to review, objects): collapse it or
+    put it behind a hover icon (2026-12-11),
     (2026-12-11). Show only the thickness, and only if users end up defining it. Related idea:
     the tool may set its **own standard thickness** inside the user's box (e.g. always extract
     about 100 mm) so performance and results are consistent.
