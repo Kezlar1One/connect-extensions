@@ -399,12 +399,18 @@ async function finishArea() {
   if (!idx.length) renderReview("No lines are mostly inside that area.");
 }
 function onPick(d) {
+  // temporary diagnostics: every pick and why it was or wasn't used
+  const why = review.mode !== "notwall" ? "no tool on" : !lastDraw ? "no result" : !d || !d.position ? "no position in event"
+    : review.how === "area" && Date.now() - closedAt < 600 ? "ignored (double-click after closing)"
+    : review.how === "area" && review.sel ? "ignored (selection waiting for Remove/Cancel)" : "used";
+  log(`pick: ${d && d.position ? `${d.position.x.toFixed(2)}, ${d.position.y.toFixed(2)}` : JSON.stringify(d).slice(0, 120)} – ${why}` +
+      (review.mode === "notwall" ? ` [${review.how}, corners ${review.poly.length}, sel ${review.sel ? review.sel.idx.length : 0}]` : ""));
   if (review.mode !== "notwall" || !lastDraw || !d || !d.position) return;
   const { x, y } = d.position;
   if (review.how === "area") {
     if (Date.now() - closedAt < 600) return;           // second click of a double-click that closed the area
     if (review.sel) return;                            // confirm or cancel the selection first
-    addCorner(x, y);
+    addCorner(x, y).catch((e) => log(`ERROR adding corner: ${e.message || e}`));
     return;
   }
   if (!shown.length) return;
@@ -473,6 +479,7 @@ $("rv-show-removed").addEventListener("change", async () => {
     else if (!$("rv-show-removed").checked && c.ids.length) { await removeIds(c.ids); c.ids = []; }
   }
 });
+window.addEventListener("unhandledrejection", (e) => log(`ERROR ${e.reason && e.reason.message || e.reason}`));
 // show which build is loaded, so it's clear when a GitHub update has arrived
 (() => { const sc = [...document.scripts].find((x) => /app\.js\?v=/.test(x.src)); const m = sc && sc.src.match(/v=(\d+)/);
   if (m && $("build")) $("build").textContent = `build ${m[1].replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, "$3/$2 $4:$5")}`; })();
