@@ -112,7 +112,7 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
     text/XML library, so the extension could read the user's FXL to offer its line codes in
     the mapping step. **Built (test) 2026-12-11:** step 3 "TBC feature codes": Load FXL → map
     each line type to an FXL line code (pre-mapped when the feature's layer is one of our
-    FP- layers; mapping remembered in the browser) → Download coded points (CSV, P,N,E,Elev,Code,
+    FP- layers; mapping remembered in the browser) → Download coded points (CSV, P,E,N,Z,Code,
     code + string number, chained polylines). Needs a TBC Process Feature Codes test.
     **To do (user):** finalise the ~5 output line types/layers and their names, and ship a
     **default .FXL** matching them, so users without their own library can use ours.

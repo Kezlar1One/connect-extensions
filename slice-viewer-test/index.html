@@ -55,10 +55,10 @@
     .legend i { display: inline-block; width: 14px; height: 3px; margin-right: 4px; vertical-align: middle; }
   </style>
   <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
-  <script src="lasstream.js?v=202612111507"></script>
-  <script src="lazstream.js?v=202612111507"></script>
-  <script src="rcstream.js?v=202612111507"></script>
-  <script src="extract.js?v=202612111507"></script>
+  <script src="lasstream.js?v=202612111508"></script>
+  <script src="lazstream.js?v=202612111508"></script>
+  <script src="rcstream.js?v=202612111508"></script>
+  <script src="extract.js?v=202612111508"></script>
 </head>
 <body>
   <main>
@@ -102,7 +102,7 @@
       <button id="btn-save-tc" type="button" class="secondary" disabled>Save to Connect</button>
     </div>
     <details id="tbc" class="tbc">
-      <summary>TBC feature codes <button type="button" class="help-btn" title="Load your FXL and choose a feature code for each line type. The export is a point file (P,N,E,Elev,Code) with string numbers (W1, W2…); run Process Feature Codes in TBC to rebuild the lines with your layers and line styles.">?</button></summary>
+      <summary>TBC feature codes <button type="button" class="help-btn" title="Load your FXL and choose a feature code for each line type. The export is a point file (P,E,N,Z,Code) with string numbers (W1, W2…); run Process Feature Codes in TBC to rebuild the lines with your layers and line styles.">?</button></summary>
       <div class="row">
         <label class="secondary filebtn">Load FXL…<input id="fxl-file" type="file" accept=".fxl,.xml" hidden></label>
         <span id="fxl-name" class="muted small"></span>
@@ -159,6 +159,6 @@
     <h2>Event log</h2>
     <ol id="log" class="log"></ol>
   </main>
-  <script src="app.js?v=202612111507"></script>
+  <script src="app.js?v=202612111508"></script>
 </body>
 </html>

@@ -709,7 +709,7 @@ function sliceZ() {
 }
 // ---------------------------------------------------------------- TBC feature codes (coded points)
 // The user loads their FXL; each of our line types maps to one of its line feature codes.
-// Export = points at every vertex, code + string number (W1, W2…), for TBC's Process Feature Codes.
+// Export = points at every vertex as P,E,N,Z,Code (code + string number W1, W2…), for TBC's Process Feature Codes.
 const LINE_TYPES = [
   ["fitted", "Wall face"], ["assumed", "Assumed (gap/corner)"], ["proposed", "Proposal"],
   ["doorway", "Doorway gap"], ["isolated", "Check (furniture?)"], ["object", "Wall-hung object"],
@@ -801,10 +801,10 @@ $("btn-csv").addEventListener("click", () => {
   let id = 1;
   for (const st of strings) {
     count[st.code] = (count[st.code] || 0) + 1;
-    for (const p of st.pts) rows.push([id++, p[1].toFixed(4), p[0].toFixed(4), z.toFixed(4), `${st.code}${count[st.code]}`].join(","));
+    for (const p of st.pts) rows.push([id++, p[0].toFixed(4), p[1].toFixed(4), z.toFixed(4), `${st.code}${count[st.code]}`].join(","));   // P,E,N,Z,Code
   }
   const t = new Date(), pad = (v) => String(v).padStart(2, "0");
-  const name = `floorplan-${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}-${pad(t.getHours())}${pad(t.getMinutes())}-PNEZD.csv`;
+  const name = `floorplan-${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}-${pad(t.getHours())}${pad(t.getMinutes())}-PENZD.csv`;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([rows.join("\r\n") + "\r\n"], { type: "text/csv" }));
   a.download = name;
