@@ -9,7 +9,8 @@ let currentBox = null;          // last cutting box (mm, position = centre)
 let files = [];
 let drawnIds = [];
 let abort = null;
-let lastCut = null;             // { xy, z } of the last slice, for download
+let lastCut = null;
+let lastDraw = null;             // { result, topmm } so lines can be redrawn at another height             // { xy, z } of the last slice, for download
 
 function log(msg) {
   const li = document.createElement("li");
@@ -292,7 +293,8 @@ $("btn-run").addEventListener("click", async () => {
     const result = FloorplanExtract.extractFloorplan(cut.xy);
     const t2 = performance.now();
     // draw just under the top of the box, so lines sit above the slice's points in top view
-    const n = await drawResult(result, b.positionZ + b.sizeZ / 2 - 1);
+    lastDraw = { result, topmm: b.positionZ + b.sizeZ / 2 };
+    const n = await drawResult(result, lastDraw.topmm - Number($("line-depth").value));
     const r = result.report;
     fill("result", [
       ["Points", `${nKept.toLocaleString()} in box (of ${cut.pointsRead.toLocaleString()} read)`],
@@ -315,6 +317,12 @@ $("btn-run").addEventListener("click", async () => {
     $("progress").hidden = true;
     updateRunButton();
   }
+});
+$("line-depth").addEventListener("change", async () => {
+  if (!lastDraw) return;
+  const d = Number($("line-depth").value);
+  const n = await drawResult(lastDraw.result, lastDraw.topmm - d);
+  log(`redrew ${n} lines ${d ? `${d} mm below` : "at"} the box top`);
 });
 $("btn-cancel").addEventListener("click", () => { if (abort) abort.abort(); });
 $("btn-clear").addEventListener("click", async () => { await clearLines(); log("lines cleared"); });

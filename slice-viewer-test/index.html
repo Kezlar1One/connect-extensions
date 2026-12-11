@@ -20,10 +20,10 @@
     .legend i { display: inline-block; width: 14px; height: 3px; margin-right: 4px; vertical-align: middle; }
   </style>
   <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
-  <script src="lasstream.js?v=202612111235"></script>
-  <script src="lazstream.js?v=202612111235"></script>
-  <script src="rcstream.js?v=202612111235"></script>
-  <script src="extract.js?v=202612111235"></script>
+  <script src="lasstream.js?v=202612111238"></script>
+  <script src="lazstream.js?v=202612111238"></script>
+  <script src="rcstream.js?v=202612111238"></script>
+  <script src="extract.js?v=202612111238"></script>
 </head>
 <body>
   <main>
@@ -55,6 +55,14 @@
     <progress id="progress" max="1" value="0" hidden></progress>
     <p id="run-status" class="muted small">Needs a cutting box and a point cloud.</p>
     <dl id="result" hidden></dl>
+    <p class="small">Draw lines
+      <select id="line-depth">
+        <option value="1">1 mm below box top</option>
+        <option value="0.1">0.1 mm below box top</option>
+        <option value="0.01">0.01 mm below box top</option>
+        <option value="0">at box top</option>
+      </select>
+      <span class="muted">(test: lines hidden by points?)</span></p>
     <div class="legend small" id="legend" hidden>
       <span><i style="background:#1aa046"></i>wall face</span>
       <span><i style="background:#00a6d6"></i>assumed</span>
@@ -67,6 +75,6 @@
     <h2>Event log</h2>
     <ol id="log" class="log"></ol>
   </main>
-  <script src="app.js?v=202612111235"></script>
+  <script src="app.js?v=202612111238"></script>
 </body>
 </html>
