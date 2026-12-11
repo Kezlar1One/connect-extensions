@@ -330,7 +330,9 @@ function onPick(d) {
   const { x, y } = d.position;
   let best = -1, bestD = Infinity;
   shown.forEach((s, i) => { const dd = distToSeg(x, y, s.seg); if (dd < bestD) { bestD = dd; best = i; } });
-  if (best >= 0) selectLine(best, bestD);
+  if (best < 0) return;
+  if (review.sel && review.sel.i === best) cancelSelection();   // click the same line again = deselect
+  else selectLine(best, bestD);
 }
 
 function renderReview() {
@@ -348,8 +350,7 @@ function renderReview() {
       el("div", "muted", "Click on or near it in the viewer – the nearest line is picked. Esc or 1 to stop."));
   } else {
     const s = shown[review.sel.i].seg;
-    card.append(el("div", "title", `Selected: ${KIND_LABEL[s.kind] || s.kind} · ${segLen(s).toFixed(2)} m`),
-      el("div", "muted", "Highlighted red in the viewer. Wrong line? Click again nearer the right one."));
+    card.append(el("div", "title", `Selected: ${KIND_LABEL[s.kind] || s.kind} · ${segLen(s).toFixed(2)} m`));
     const row = el("div", "row");
     const rm = el("button", "btn-danger"); rm.type = "button"; rm.innerHTML = "Remove <kbd>Enter</kbd>"; rm.onclick = confirmRemove;
     const cx = el("button", "secondary"); cx.type = "button"; cx.innerHTML = "Cancel <kbd>Esc</kbd>"; cx.onclick = cancelSelection;
