@@ -11,7 +11,8 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
    13.2 M points / 227 MB read (about 10% of the file), 2,076,619 kept, 41.7 s (vs 71.4 s for
    the whole LAS stream; the box was probably not identical, since 1.22 M were kept then).
    5.4 MB/s vs 33 MB/s for the single LAS download, so it's limited by the number of requests:
-   parallel fetches raised 6 → 16.
+   parallel fetches raised 6 → 16. **With 16:** similar box, 244 tiles, 214 MB, 11.8 s
+   (about 18 MB/s, 3.4× faster; about 6× faster than streaming the whole LAS).
 1. Back to the **core wall-finding logic** and improve it.
 2. Then decide **scope for user review**: whether and how users confirm or edit proposed /
    uncertain sections (ties to parked item 2).
