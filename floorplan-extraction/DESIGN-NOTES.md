@@ -134,6 +134,11 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
     picking *worse* (only exact hits on points) – reverted. Whatever tool Connect had active
     before (showed a "Face" snap marker) seemed to help picks reach the scan. Worth probing
     which tool/snapTypes give snapping (ToolOptions.snapTypes; names not documented).
+22. **Panel order: review then export** (2026-12-11) – export buttons currently sit in step 3,
+    so after reviewing in step 4 the user has to go back up. Decide the flow. Suggestion:
+    1 Clip box · 2 Use Point Cloud · 3 Extract walls · 4 Review (optional, collapsible) ·
+    5 Export (Download DXF, Save to Connect, TBC coded points) – step 5 shows as soon as
+    walls are extracted, so "export straight away" is just skipping 4.
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
