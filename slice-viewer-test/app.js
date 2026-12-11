@@ -7,6 +7,8 @@ let API = null;
 let token = null, tokenWaiter = null, apiBase = null;
 let currentBox = null;          // last clip box (mm, position = centre)
 let files = [];
+let projectRoot = null;          // Explorer root folder id
+let lastSrc = null;              // source of the last extraction (for Save to Connect)
 let drawnIds = [];
 let abort = null;
 let lastCut = null;             // { xy, z } of the last slice, for download
@@ -105,7 +107,7 @@ async function listLas(rootId) {
     folders++;
     for (const it of await tc(`/folders/${id}/items`)) {
       if (String(it.type || "").toUpperCase() === "FOLDER") queue.push({ id: it.id, path: `${path}${it.name}/` });
-      else if (/\.la[sz]$/i.test(it.name || "")) found.push({ ...it, folder: path });
+      else if (/\.la[sz]$/i.test(it.name || "")) found.push({ ...it, folder: path, folderId: id });
     }
   }
   return found;
@@ -147,7 +149,8 @@ $("btn-files").addEventListener("click", async () => {
     const project = await API.project.getCurrentProject();
     apiBase = await resolveRegion(project);
     const proj = await tc(`/projects/${project.id}`);
-    files = await listLas(proj.rootId || proj.rootFolderId);
+    projectRoot = proj.rootId || proj.rootFolderId;
+    files = await listLas(projectRoot);
     sources.push(...files.map((f) => ({ kind: "file", file: f,
       label: `${f.folder === "/" ? "" : f.folder}${f.name} (${fmtBytes(f.size)})` })));
     log(`Explorer: ${files.length} point cloud file(s) via ${apiBase}`);
@@ -489,6 +492,7 @@ function renderReview(note) {
   });
   $("btn-rerun").disabled = !lastCut || !review.changes.length;
   $("btn-dxf").disabled = !lastDraw || !shown.length;
+  $("btn-save-tc").disabled = !lastDraw || !shown.length;
 }
 for (const b of document.querySelectorAll(".mode[data-mode]")) b.addEventListener("click", () => setMode(b.dataset.mode));
 $("rv-show-removed").addEventListener("change", async () => {
@@ -541,6 +545,7 @@ $("btn-run").addEventListener("click", async () => {
   const src = sources[Number($("file").value)];
   if (!src || !currentBox) return;
   const f = src.file;
+  lastSrc = src;
   const b = currentBox;
   const box = {
     cx: b.positionX / 1000, cy: b.positionY / 1000, cz: b.positionZ / 1000,
@@ -699,21 +704,62 @@ function sliceZ() {
   sample.sort((a, b) => a - b);
   return sample[sample.length >> 1];
 }
-$("btn-dxf").addEventListener("click", () => {
-  if (!lastDraw || !shown.length) return;
+function buildDxf() {
   const segs = shown.map((x) => x.seg);
   const z = sliceZ();
-  const blob = new Blob([writeDxf(segs, z)], { type: "application/dxf" });
-  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `floorplan-${stamp}.dxf`;
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  const t = new Date(), pad = (v) => String(v).padStart(2, "0");
+  const stamp = `${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}-${pad(t.getHours())}${pad(t.getMinutes())}`;   // local time
   const byLayer = {};
   for (const sg of segs) { const l = (DXF_LAYERS[sg.kind] || DXF_LAYERS.fitted)[0]; byLayer[l] = (byLayer[l] || 0) + 1; }
-  log(`DXF: ${segs.length} lines at Z ${z.toFixed(3)} m (${Object.entries(byLayer).map(([k, v]) => `${k} ${v}`).join(", ")}); ` +
-      `${review.changes.reduce((t, c) => t + c.segs.length, 0)} removed line(s) left out`);
+  const summary = `${segs.length} lines at Z ${z.toFixed(3)} m (${Object.entries(byLayer).map(([k, v]) => `${k} ${v}`).join(", ")}); ` +
+    `${review.changes.reduce((t, c) => t + c.segs.length, 0)} removed line(s) left out`;
+  return { text: writeDxf(segs, z), name: `floorplan-${stamp}.dxf`, summary };
+}
+$("btn-dxf").addEventListener("click", () => {
+  if (!lastDraw || !shown.length) return;
+  const d = buildDxf();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([d.text], { type: "application/dxf" }));
+  a.download = d.name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  log(`DXF downloaded: ${d.name} – ${d.summary}`);
+});
+async function projectRootId() {
+  if (projectRoot) return projectRoot;
+  await getToken();
+  const project = await API.project.getCurrentProject();
+  if (!apiBase) apiBase = await resolveRegion(project);
+  const proj = await tc(`/projects/${project.id}`);
+  projectRoot = proj.rootId || proj.rootFolderId;
+  return projectRoot;
+}
+$("btn-save-tc").addEventListener("click", async () => {
+  if (!lastDraw || !shown.length) return;
+  const btn = $("btn-save-tc");
+  btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    const d = buildDxf();
+    await getToken();
+    // next to the source file if it came from Explorer, else the project's top folder
+    const folderId = (lastSrc && lastSrc.file && lastSrc.file.folderId) || await projectRootId();
+    const where = lastSrc && lastSrc.file ? (lastSrc.file.folder || "/") : "/";
+    const form = new FormData();
+    form.append("file", new Blob([d.text], { type: "application/dxf" }), d.name);
+    const res = await fetch(`${apiBase}/files?parentId=${encodeURIComponent(folderId)}`, {
+      method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form });
+    const body = await res.text();
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText} ${body.slice(0, 200)}`);
+    log(`saved to Connect: Explorer ${where}${d.name} – ${d.summary}`);
+    btn.textContent = "Saved ✓";
+    setTimeout(() => { btn.textContent = "Save to Connect"; }, 4000);
+  } catch (e) {
+    log(`ERROR saving to Connect: ${e.message || e}`);
+    btn.textContent = "Save to Connect";
+    $("run-status").textContent = `Error: couldn't save to Connect – ${e.message || e}`;
+  } finally {
+    btn.disabled = !lastDraw || !shown.length;
+  }
 });
 
 // ---------------------------------------------------------------- download the slice as LAS 1.2

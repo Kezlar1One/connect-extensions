@@ -48,10 +48,10 @@
     .legend i { display: inline-block; width: 14px; height: 3px; margin-right: 4px; vertical-align: middle; }
   </style>
   <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
-  <script src="lasstream.js?v=202612111428"></script>
-  <script src="lazstream.js?v=202612111428"></script>
-  <script src="rcstream.js?v=202612111428"></script>
-  <script src="extract.js?v=202612111428"></script>
+  <script src="lasstream.js?v=202612111430"></script>
+  <script src="lazstream.js?v=202612111430"></script>
+  <script src="rcstream.js?v=202612111430"></script>
+  <script src="extract.js?v=202612111430"></script>
 </head>
 <body>
   <main>
@@ -91,6 +91,8 @@
       <button id="btn-cancel" type="button" class="secondary" hidden>Cancel</button>
       <button id="btn-clear" type="button" class="secondary" disabled>Clear lines</button>
       <button id="btn-save" type="button" class="secondary" disabled>Download slice</button>
+      <button id="btn-dxf" type="button" class="secondary" disabled>Download DXF</button>
+      <button id="btn-save-tc" type="button" class="secondary" disabled>Save to Connect</button>
     </div>
     <progress id="progress" max="1" value="0" hidden></progress>
     <p id="run-status" class="muted small">Needs a clip box and a point cloud.</p>
@@ -128,7 +130,6 @@
       </details>
       <div class="row">
         <button id="btn-rerun" type="button" disabled>Re-run with changes</button>
-        <button id="btn-dxf" type="button" class="secondary" disabled>Download DXF</button>
       </div>
       <progress id="rv-progress" hidden></progress>
       <p class="muted small">Keys (click this panel first): 1 Not a wall on/off · Enter confirm · Esc cancel · Ctrl+Z undo</p>
@@ -137,6 +138,6 @@
     <h2>Event log</h2>
     <ol id="log" class="log"></ol>
   </main>
-  <script src="app.js?v=202612111428"></script>
+  <script src="app.js?v=202612111430"></script>
 </body>
 </html>
