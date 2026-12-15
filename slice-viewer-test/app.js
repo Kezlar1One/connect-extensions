@@ -661,7 +661,7 @@ $("btn-run").addEventListener("click", async () => {
       ["To review", `${r.proposals_to_review} possible walls, ${r.doorway_gaps} doorways, ${r.walls_isolated_to_check} assumed unwanted`],
       ["Objects", `${r.wall_hung_objects} wall-hung, ${r.walls_behind_furniture_proposed} wall(s) behind furniture`],
     ]);
-    $("result").hidden = false;
+    $("result").hidden = true;   // stats box hidden for now (user, 2026-12-16); stats still go to the event log
     $("legend").hidden = false;
     $("run-status").textContent = `Done – drew ${n} lines.`;
     log(`extraction: ${JSON.stringify(r)}`);
