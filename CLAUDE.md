@@ -29,6 +29,8 @@ extraction work. Read this first in every session.
   reason, in the design notes; flag guesses.
 - **Benchmark runs need a go.** Collect fixes, then ask before re-running the benchmark.
   Version output files instead of overwriting.
+- **Runs cover only the latest example** (user, 2026-12-15): after a build, run only the
+  most recently discussed example data, not the whole benchmark, unless asked.
 - **Faces only.** Digitise wall faces that are visible; no wall-thickness assumptions.
 
 ## Repo map
