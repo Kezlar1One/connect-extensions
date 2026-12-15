@@ -120,14 +120,14 @@ async function listRealityCapture() {
       const m = await RcStream.readCloudInfo(pc.url);
       const t = m.tightBoundingBox || m.boundingBox;
       item.points = m.points;
-      item.label = `${Number(m.points).toLocaleString()} points, ` +
-        `Z ${t.lz.toFixed(2)}…${t.uz.toFixed(2)} m, X ${t.lx.toFixed(1)}…${t.ux.toFixed(1)}`;
+      item.label = `${Number(m.points).toLocaleString()} points, ${(t.uz - t.lz).toFixed(2)} m thick`;
       if (!Array.isArray(m.pointAttributes)) item.problem = `tiles stored as ${m.pointAttributes} (not supported yet)`;
     } catch (e) { item.problem = e.message; }
     out.push(item);
   }
   return out;
 }
+const SHOW_EXPLORER = false;      // Explorer LAS/LAZ files hidden from users for now (user, 2026-12-16)
 $("btn-files").addEventListener("click", async () => {
   $("btn-files").disabled = true;
   $("file-status").textContent = ""; $("file-status").hidden = true;
@@ -138,7 +138,7 @@ $("btn-files").addEventListener("click", async () => {
     sources.push(...rc);
     log(`Reality Capture: ${rc.length} cloud(s) in the viewer`);
   } catch (e) { notes.push(`Reality Capture: ${e.message}`); log(`ERROR Reality Capture: ${e.message}`); }
-  try {
+  if (SHOW_EXPLORER) try {
     await getToken();
     const project = await API.project.getCurrentProject();
     apiBase = await resolveRegion(project);
@@ -175,7 +175,7 @@ $("btn-files").addEventListener("click", async () => {
   // text under the list only for problems
   $("file-status").hidden = sources.length > 0;
   $("file-status").textContent = sources.length ? "" :
-    "Nothing found. Turn on a cloud in Reality Capture, or add a .las/.laz to Explorer." + (notes.length ? ` (${notes.join("; ")})` : "");
+    (SHOW_EXPLORER ? "Nothing found. Turn on a cloud in Reality Capture, or add a .las/.laz to Explorer." : "Nothing found. Turn on a point cloud in the viewer.") + (notes.length ? ` (${notes.join("; ")})` : "");
   $("btn-files").disabled = false;
   updateRunButton();
 });
