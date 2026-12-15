@@ -35,7 +35,10 @@
     .tbc { position: relative; }
     .logbox > summary { cursor: pointer; }
     .logbox > summary h2 { display: inline; }
-    .help-sum { cursor: pointer; }
+    .help-sum { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .help-sum::-webkit-details-marker { display: none; }
+    .help-sum .sum-btn { display: inline-block; padding: 8px 16px; border: 1px solid var(--blue); border-radius: 4px; background: #fff; color: var(--blue); font: inherit; font-weight: normal; }
+    .tbc[open] .help-sum .sum-btn { background: #eef4fa; }
     .help-sum .help-tip { font-weight: normal; cursor: default; }
     .help-sum .help-btn:hover + .help-tip, .help-sum .help-btn:focus + .help-tip { display: block; }
     .steps { margin: 4px 0 8px; padding-left: 18px; }
@@ -159,7 +162,7 @@
         <button id="btn-save-tc" type="button" class="secondary" disabled hidden>Save to Connect</button>
       </div>
     <details id="tbc" class="tbc">
-      <summary class="help-sum">TBC feature codes <button type="button" class="help-btn" aria-label="How TBC feature codes work" aria-describedby="help-tbc">?</button>
+      <summary class="help-sum"><span class="sum-btn">Configure Feature Coded Points for TBC</span> <button type="button" class="help-btn" aria-label="How TBC feature codes work" aria-describedby="help-tbc">?</button>
         <div id="help-tbc" class="help-tip" role="tooltip">
           <ol class="small steps">
             <li><b>Load FXL…</b> and pick your feature code library.</li>
