@@ -149,6 +149,9 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
     1 Clip box · 2 Use Point Cloud · 3 Extract walls · 4 Review (optional, collapsible) ·
     5 Export (Download DXF, Save to Connect, TBC coded points) – step 5 shows as soon as
     walls are extracted, so "export straight away" is just skipping 4.
+23. **Export file names** (2026-12-15) – default names (`floorplan-YYYYMMDD-HHMM.dxf`, the
+    coded-points CSV) should follow the point cloud file name and/or the project name, so
+    exports are easy to match to their source.
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
