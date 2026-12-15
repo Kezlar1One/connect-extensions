@@ -5,7 +5,9 @@ linework, LWPOLYLINE/LINE, open or closed) and `pair.json` (notes, expected styl
 
 For every pair and every mode it runs the Python prototype and, unless --no-js, the browser
 version (slice-viewer-test/extract.js under Node), then scores the output against the manual
-lines. Results go to `results/<date>.json` and a table is printed.
+lines. Results go to `results/<date>.json` (with --save), the Python output of every mode is
+written as a DXF to `results/dxf/<pair>-auto-<walls>-<angles>.dxf` (for checking in TBC/CAD),
+and a table is printed.
 
 Metrics (all lengths are along the manual lines, sampled every 1 cm):
   recall_all        share of manual length with an auto line (fitted + assumed) within tol
@@ -65,9 +67,11 @@ def read_manual(path):
     return segs
 
 
-def run_python(P, walls, angles):
+def run_python(P, walls, angles, dxf_path=None, z=0.0):
     prm = pyx.Params(walls=walls, angles=angles)
     _, segs, props, report = pyx.extract(P, prm, None)
+    if dxf_path:
+        pyx.write_dxf(str(dxf_path), segs, props, z)
     lines = [dict(p0=s.p0.tolist(), p1=s.p1.tolist(), kind=s.kind) for s in segs]
     proposals = [dict(p0=p.p0.tolist(), p1=p.p1.tolist(), kind=p.kind) for p in props]
     return lines, proposals, report
@@ -167,7 +171,12 @@ def main():
             for eng, fn in (("py", run_python), ("js", None if a.no_js else run_js)):
                 if fn is None:
                     continue
-                o = fn(P, walls, angles)
+                if eng == "py":
+                    dxf = HERE / "results" / "dxf" / f"{meta['name']}-auto-{walls}-{angles}.dxf"
+                    dxf.parent.mkdir(parents=True, exist_ok=True)
+                    o = fn(P, walls, angles, dxf, float(np.median(f.z)))
+                else:
+                    o = fn(P, walls, angles)
                 if o is None:
                     continue
                 res[f"{eng}:{walls}/{angles}"] = score(man, o[0], o[1], scan, a.tol, a.support)
