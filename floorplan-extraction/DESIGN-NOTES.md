@@ -3,6 +3,8 @@
 Status: concept only, no prototype yet. Last updated 2026-12-11.
 
 ## NEXT SESSION (agreed 2026-12-09)
+**FIRST, before anything else:** remind Kieran to free up C drive space (asked 2026-12-15).
+
 0. **Reality Capture tiles as a source** – BUILT 2026-12-11 (`slice-viewer-test/rcstream.js`),
    probe removed. Verified offline against a Potree 1.7 tileset built from Slice.las (split
    hierarchy, rotated boxes): kept points identical to a brute-force filter. **Live test 2026-12-11 (small slice cloud):**
@@ -75,6 +77,16 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
   11. Proposed lines are solid, not dashed (user: the dashes leave small gaps and don't
      look consistent). Tell them apart by layer and colour only. User confirmed: all
      layers solid for now, doorway gaps included.
+  12. Faces that only show at the top of the slice are not walls (35al SE corner, v3).
+     Walls there have points in all 8 height bands of the slice (0.47–0.91). The window
+     sill/ledge front (60 mm in front of the wall), the blind line, the diagonal desk edge and
+     its 1.3 m straight part only show in the top 1–2 bands (z 0.82–0.91). Rule: measure each
+     face's height coverage (share of the slice's height bands with points). Under 50% with a
+     full-height face behind it (parallel, overlapping, within ~0.8 m): drop it. Under 50%
+     with nothing behind: flag as check, not drop (a wall behind a sofa may only show its
+     top). The 50% is a GUESS with a wide margin (walls 100%, these 12–25%). The engine needs
+     z passed in as well as x/y; today it gets x/y only. The slanted proposals and the
+     proposals at y −19.40…−19.48 hang off these pieces and should go with them.
   Score with the browser engine (fast); Python only for unported features.
 - **Thresholds (user, 2026-12-15):** the user relies on Claude to pick measurement limits
   (e.g. the 30 mm) and is not cross-checking them. When building: derive each from the data
@@ -195,6 +207,10 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
 23. **Export file names** (2026-12-15) – default names (`floorplan-YYYYMMDD-HHMM.dxf`, the
     coded-points CSV) should follow the point cloud file name and/or the project name, so
     exports are easy to match to their source.
+24. **Full-height joinery** (2026-12-15) – 35al SE, x 0.55–2.55: a cupboard/bench box
+   200 mm off the south wall shows over the full slice height, so fix 12 can't tell it from a
+   wall. The manual ignores it. Ideas: check above the slice (does it reach the ceiling?), or
+   leave it to "Not a wall" in review.
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
