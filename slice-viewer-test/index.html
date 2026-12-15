@@ -39,7 +39,8 @@
     .help-sum::-webkit-details-marker { display: none; }
     .help-sum .sum-btn { display: inline-block; padding: 8px 16px; border: 1px solid var(--blue); border-radius: 4px; background: #fff; color: var(--blue); font: inherit; font-weight: normal; }
     .tbc[open] .help-sum .sum-btn { background: #eef4fa; }
-    .help-sum .help-tip { font-weight: normal; cursor: default; }
+    .help-sum { position: relative; }
+    .help-sum .help-tip { font-weight: normal; cursor: default; top: auto; bottom: calc(100% + 6px); left: auto; right: 0; width: min(320px, 100%); margin-top: 0; }
     .help-sum .help-btn:hover + .help-tip, .help-sum .help-btn:focus + .help-tip { display: block; }
     .steps { margin: 4px 0 8px; padding-left: 18px; }
     .steps li { margin-bottom: 4px; }
