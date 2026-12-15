@@ -31,7 +31,10 @@
     .help-tip { display: none; position: absolute; z-index: 10; left: 0; right: 0; top: 100%; margin-top: -4px; padding: 10px 12px; background: #fff; border: 1px solid #cfd5de; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.14); }
     .help-tip .steps { margin: 0; }
     .help-wrap:hover .help-tip, .help-title:focus-within + .help-tip, .help-title:focus + .help-tip { display: block; }
+    [hidden] { display: none !important; }
     .tbc { position: relative; }
+    .logbox > summary { cursor: pointer; }
+    .logbox > summary h2 { display: inline; }
     .help-sum { cursor: pointer; }
     .help-sum .help-tip { font-weight: normal; cursor: default; }
     .help-sum .help-btn:hover + .help-tip, .help-sum .help-btn:focus + .help-tip { display: block; }
@@ -101,10 +104,60 @@
       <button id="btn-run" type="button" disabled>Extract floorplan</button>
       <button id="btn-cancel" type="button" class="secondary" hidden>Cancel</button>
       <button id="btn-clear" type="button" class="secondary" disabled>Clear lines</button>
-      <button id="btn-save" type="button" class="secondary" disabled>Download point cloud slice .LAS</button>
-      <button id="btn-dxf" type="button" class="secondary" disabled>Download DXF</button>
-      <button id="btn-save-tc" type="button" class="secondary" disabled hidden>Save to Connect</button>
     </div>
+    <progress id="progress" max="1" value="0" hidden></progress>
+    <p id="run-status" class="muted small">Needs a clip box and a point cloud.</p>
+    <dl id="result" hidden></dl>
+    <p class="small">Draw lines
+      <select id="line-depth">
+        <option value="1">1 mm below box top</option>
+        <option value="0.1">0.1 mm below box top</option>
+        <option value="0.01">0.01 mm below box top</option>
+        <option value="0">at box top</option>
+      </select>
+      <span class="muted">(test: lines hidden by points?)</span></p>
+    <div class="legend small" id="legend" hidden>
+      <span><i style="background:#1aa046"></i>wall face</span>
+      <span><i style="background:#00a6d6"></i>assumed</span>
+      <span><i style="background:#b5179e"></i>proposal</span>
+      <span><i style="background:#d62728"></i>doorway gap</span>
+      <span><i style="background:#e07b00"></i>check (furniture?)</span>
+      <span><i style="background:#8c564b"></i>wall-hung object</span>
+    </div>
+    <div id="choice" class="row" hidden>
+      <button id="btn-accept" type="button">Accept</button>
+      <button id="btn-review" type="button" class="secondary">Review + Edit</button>
+    </div>
+
+    <section id="review" hidden>
+      <h2>4. Review</h2>
+      <div class="modes" role="group" aria-label="Review tools">
+        <button type="button" class="mode" data-mode="notwall">Not a wall <kbd>1</kbd></button>
+        <button type="button" class="mode" disabled title="Not built yet">Wall here</button>
+        <button type="button" class="mode" disabled title="Not built yet">Glazing</button>
+        <button type="button" class="mode" disabled title="Not built yet">Ignore area</button>
+      </div>
+      <div id="rv-card" class="card"></div>
+      <details id="rv-changes">
+        <summary>Show my changes (<span id="rv-count">0</span>)</summary>
+        <ul id="rv-list" class="changes"></ul>
+        <label class="small"><input type="checkbox" id="rv-show-removed"> Show removed lines after a re-run</label>
+      </details>
+      <div class="row">
+        <button id="btn-rerun" type="button" class="secondary" disabled>Re-run with changes</button>
+        <button id="btn-accept-changes" type="button">Accept changes</button>
+      </div>
+      <progress id="rv-progress" hidden></progress>
+      <p class="muted small">Keys (click this panel first): 1 Not a wall on/off · Enter confirm · Esc cancel · Ctrl+Z undo</p>
+    </section>
+
+    <section id="export" hidden>
+      <h2>Export</h2>
+      <div class="row">
+        <button id="btn-dxf" type="button" class="secondary" disabled>Download DXF</button>
+        <button id="btn-save" type="button" class="secondary" disabled>Download point cloud slice .LAS</button>
+        <button id="btn-save-tc" type="button" class="secondary" disabled hidden>Save to Connect</button>
+      </div>
     <details id="tbc" class="tbc">
       <summary class="help-sum">TBC feature codes <button type="button" class="help-btn" aria-label="How TBC feature codes work" aria-describedby="help-tbc">?</button>
         <div id="help-tbc" class="help-tip" role="tooltip">
@@ -127,50 +180,13 @@
         <button id="btn-csv" type="button" class="secondary" disabled>Download coded points (CSV)</button>
       </div>
     </details>
-    <progress id="progress" max="1" value="0" hidden></progress>
-    <p id="run-status" class="muted small">Needs a clip box and a point cloud.</p>
-    <dl id="result" hidden></dl>
-    <p class="small">Draw lines
-      <select id="line-depth">
-        <option value="1">1 mm below box top</option>
-        <option value="0.1">0.1 mm below box top</option>
-        <option value="0.01">0.01 mm below box top</option>
-        <option value="0">at box top</option>
-      </select>
-      <span class="muted">(test: lines hidden by points?)</span></p>
-    <div class="legend small" id="legend" hidden>
-      <span><i style="background:#1aa046"></i>wall face</span>
-      <span><i style="background:#00a6d6"></i>assumed</span>
-      <span><i style="background:#b5179e"></i>proposal</span>
-      <span><i style="background:#d62728"></i>doorway gap</span>
-      <span><i style="background:#e07b00"></i>check (furniture?)</span>
-      <span><i style="background:#8c564b"></i>wall-hung object</span>
-    </div>
-
-    <section id="review" hidden>
-      <h2>4. Review</h2>
-      <div class="modes" role="group" aria-label="Review tools">
-        <button type="button" class="mode" data-mode="notwall">Not a wall <kbd>1</kbd></button>
-        <button type="button" class="mode" disabled title="Not built yet">Wall here</button>
-        <button type="button" class="mode" disabled title="Not built yet">Glazing</button>
-        <button type="button" class="mode" disabled title="Not built yet">Ignore area</button>
-      </div>
-      <div id="rv-card" class="card"></div>
-      <details id="rv-changes">
-        <summary>Show my changes (<span id="rv-count">0</span>)</summary>
-        <ul id="rv-list" class="changes"></ul>
-        <label class="small"><input type="checkbox" id="rv-show-removed"> Show removed lines after a re-run</label>
-      </details>
-      <div class="row">
-        <button id="btn-rerun" type="button" disabled>Re-run with changes</button>
-      </div>
-      <progress id="rv-progress" hidden></progress>
-      <p class="muted small">Keys (click this panel first): 1 Not a wall on/off · Enter confirm · Esc cancel · Ctrl+Z undo</p>
     </section>
 
-    <h2>Event log</h2>
-    <ol id="log" class="log"></ol>
+    <details id="logbox" class="logbox">
+      <summary><h2>Alpha event log</h2></summary>
+      <ol id="log" class="log"></ol>
+    </details>
   </main>
-  <script src="app.js?v=202612160910"></script>
+  <script src="app.js?v=202612160930"></script>
 </body>
 </html>

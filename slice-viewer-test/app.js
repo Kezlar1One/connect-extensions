@@ -438,8 +438,19 @@ function onPick(d) {
   else selectLines([best]);
 }
 
+// after extracting: choose Accept (straight to export) or Review + Edit (step 4, then Accept changes)
+const flow = { review: false, accepted: false };
+function renderFlow() {
+  $("choice").hidden = !lastDraw || flow.review || flow.accepted;
+  $("review").hidden = !lastDraw || !flow.review;
+  $("export").hidden = !lastDraw || !flow.accepted;
+}
+$("btn-accept").addEventListener("click", () => { flow.accepted = true; flow.review = false; renderFlow(); log("accepted"); });
+$("btn-review").addEventListener("click", () => { flow.review = true; flow.accepted = false; renderReview(); $("review").scrollIntoView({ block: "start", behavior: "smooth" }); });
+$("btn-accept-changes").addEventListener("click", () => { if (review.sel || review.poly.length) cancelSelection(); flow.accepted = true; renderFlow(); $("export").scrollIntoView({ block: "start", behavior: "smooth" }); log(`accepted with ${review.changes.length} change(s)`); });
+
 function renderReview(note) {
-  $("review").hidden = !lastDraw;
+  renderFlow();
   for (const b of document.querySelectorAll(".mode[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === review.mode));
   const card = $("rv-card");
   card.className = "card" + (review.mode === "notwall" ? " notwall" : "");
@@ -507,6 +518,7 @@ window.addEventListener("unhandledrejection", (e) => log(`ERROR ${e.reason && e.
 $("btn-rerun").addEventListener("click", async () => {
   if (!lastCut || !lastDraw) return;
   const btn = $("btn-rerun"), bar = $("rv-progress");
+  flow.accepted = false; renderFlow();
   btn.disabled = true; btn.textContent = "Re-running…"; bar.hidden = false;
   const t = performance.now();
   try {
@@ -617,6 +629,7 @@ $("btn-run").addEventListener("click", async () => {
     // draw just under the top of the box, so lines sit above the slice's points in top view
     if (review.changes.length) log(`new slice: ${review.changes.length} change(s) from the last run cleared`);
     review.changes = []; review.mode = "review";
+    flow.review = false; flow.accepted = false;
     lastDraw = { result, topmm: b.positionZ + b.sizeZ / 2 };
     const n = await drawResult(result, lastDraw.topmm - Number($("line-depth").value));
     const r = result.report;
@@ -652,6 +665,7 @@ $("btn-cancel").addEventListener("click", () => { if (abort) abort.abort(); });
 $("btn-clear").addEventListener("click", async () => {
   await clearLines();
   shown = []; review.sel = null; review.hl = []; review.poly = []; review.polyIds = []; review.mode = "review"; lastDraw = null;
+  flow.review = false; flow.accepted = false;
   renderReview();
   log("lines cleared");
 });
