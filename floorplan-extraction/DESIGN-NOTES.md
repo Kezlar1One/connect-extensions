@@ -87,6 +87,19 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
      top). The 50% is a GUESS with a wide margin (walls 100%, these 12–25%). The engine needs
      z passed in as well as x/y; today it gets x/y only. The slanted proposals and the
      proposals at y −19.40…−19.48 hang off these pieces and should go with them.
+  13. Lone faces don't reach for walls (35al interior benches, user 2026-12-15). A low, thick
+     object (bench) gave a short fitted stub plus a long proposed line out to the far wall.
+     User heuristic: a real partial/dividing wall inside a room shows both faces; a single
+     face meeting a long wall is unlikely to be a wall. Rule, for free-standing pieces only
+     (neither end already joined to a wall, not part of the outline, so exterior walls seen
+     from one side and scan-gap pieces are untouched):
+     a) Look for a partner face: parallel, facing the other way, 50–400 mm away (GUESS:
+        normal wall thickness range), overlapping at least half its length.
+     b) No partner: no corner extensions or gap proposals from it; flag it as check.
+     c) Points filling the band between the two faces mean we are seeing the object's top
+        (a wall cut by the slice shows two faces with an empty middle): drop it as an object.
+     Works with fix 12 (a top-only face is usually also a lone face). Slice height choice
+     makes this worse, and real users will hit it.
   Score with the browser engine (fast); Python only for unported features.
 - **Thresholds (user, 2026-12-15):** the user relies on Claude to pick measurement limits
   (e.g. the 30 mm) and is not cross-checking them. When building: derive each from the data
