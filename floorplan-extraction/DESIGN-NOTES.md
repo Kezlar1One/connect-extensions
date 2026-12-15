@@ -556,6 +556,14 @@ Needs thinking through before building the extension UI:
 - Where the edited result is stored (DXF in Explorer, markups, extension storage).
 
 ## Classification (parked – do not spend time yet)
+- **User rule (2026-12-15):** classes are an optional hint only. The tool must work fully on
+  unclassified data; don't rely on classification, and don't infer a class's meaning from its
+  size (unclassified can be most of a file). No asking users to map classes.
+- Sample `35a_34class.LAs1.4.las` (LAS 1.4, PF7, 13.67 M pts, Trimble SDE): classes 0, 202,
+  204, 206; no class-name records in the header (64–255 are user-defined in LAS 1.4). Guesses
+  from geometry: 202 wall (long thin vertical runs, linearity 0.99; high), 206 door (one 0.96 m
+  thin piece sitting in a gap of a 202 line; high), 204 column/pilaster or jamb (9 compact
+  0.2–0.7 m blobs touching walls; medium). Not confirmed by the user.
 - Trimble announced "One-Click AI Indoor Classification" in Connect (Nov 2026): classes
   include floors, walls, pipes, temporary structures. No accuracy data published.
 - TBC's indoor classifier has Floor, Grated floor, Wall (vertical only), Ceiling, and no
