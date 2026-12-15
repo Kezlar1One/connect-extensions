@@ -20,7 +20,7 @@
     #result dd, #box dd { word-break: normal; overflow-wrap: break-word; }
     .tbc { margin: 8px 0; }
     .tbc summary { cursor: pointer; font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 8px; }
-    .filebtn { display: inline-block; padding: 6px 12px; border: 1px solid #0a5bd3; border-radius: 6px; color: #0a5bd3; cursor: pointer; font-size: 13px; }
+    .filebtn { display: inline-block; padding: 8px 16px; border: 0; border-radius: 4px; background: var(--blue); color: #fff; cursor: pointer; }
     .map { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
     .map th { text-align: left; font-weight: 600; color: #4a5263; padding: 4px; border-bottom: 1px solid #e3e6eb; }
     .map td { padding: 4px; }
@@ -41,8 +41,8 @@
     .logbox > summary h2 { display: inline; }
     .help-sum { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; margin-top: 6px; }
     .help-sum::-webkit-details-marker { display: none; }
-    .help-sum .sum-btn { display: inline-block; padding: 8px 16px; border: 1px solid var(--blue); border-radius: 4px; background: #fff; color: var(--blue); font: inherit; font-weight: normal; }
-    .tbc[open] .help-sum .sum-btn { background: #eef4fa; }
+    .help-sum .sum-btn { display: inline-block; padding: 8px 16px; border: 1px solid var(--blue); border-radius: 4px; background: var(--blue); color: #fff; font: inherit; font-weight: normal; }
+    .tbc[open] .help-sum .sum-btn { background: #004f82; }
     .help-sum { position: relative; }
     .help-sum .help-tip { font-weight: normal; cursor: default; top: auto; bottom: calc(100% + 6px); left: auto; right: 0; width: min(320px, 100%); margin-top: 0; }
     .help-sum .help-btn:hover + .help-tip, .help-sum .help-btn:focus + .help-tip { display: block; }
@@ -161,8 +161,8 @@
     <section id="export" hidden>
       <h2>Export</h2>
       <div class="row">
-        <button id="btn-dxf" type="button" class="secondary" disabled>Download DXF</button>
-        <button id="btn-save" type="button" class="secondary" disabled>Download point cloud slice .LAS</button>
+        <button id="btn-dxf" type="button" disabled>Download DXF</button>
+        <button id="btn-save" type="button" disabled>Download point cloud slice .LAS</button>
         <button id="btn-save-tc" type="button" class="secondary" disabled hidden>Save to Connect</button>
       </div>
     <details id="tbc" class="tbc">
@@ -184,7 +184,7 @@
         <tbody></tbody>
       </table>
       <div class="row">
-        <button id="btn-csv" type="button" class="secondary" disabled>Download coded points (CSV)</button>
+        <button id="btn-csv" type="button" disabled>Download coded points (CSV)</button>
       </div>
     </details>
     </section>
