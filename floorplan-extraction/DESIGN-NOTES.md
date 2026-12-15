@@ -126,6 +126,14 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
      possible line behind an object when a fitted wall continues past the object on at least one
      side, on the same line. Mid-room there is none, so no line.
   Needs the slice to check: ask the user for "Download point cloud slice .LAS" of that spot.
+  20. See-through gaps aren't walls: a possible-wall line bridged a ~4 m gap from a joinery step to
+     a wall step, while the real wall behind it was scanned right through the gap. Rule: drop a
+     gap proposal when a fitted wall behind it (parallel, within ~1 m, GUESS) covers the gap —
+     the scanner saw past it, so nothing stands there. (Today the open-floor check skips
+     proposals that lie on a wall line.)
+  Second screenshot also: curtain (wavy, tall in plan) cut into fitted/assumed/possible pieces →
+  fix 18; desk edge stays Fitted Wall in the live slice, likely because a thinner slice makes a
+  desk apron fill the slice height (fix 12 can't tell) → fix 18 (free-standing, no wall pair).
   **Layers (user, 2026-12-16):** FP-FITTED-WALL "Fitted Wall" (green), FP-ASSUMED-WALL "Assumed
   Wall" (cyan), FP-POSSIBLE-WALL "Possible Wall" (magenta), FP-DOORWAY "Doorway" (yellow),
   FP-ASSUMED-UNWANTED "Assumed Unwanted" (red) = check pieces + wall-hung objects merged.
