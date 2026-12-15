@@ -77,7 +77,7 @@ def run_python(P, walls, angles, dxf_path=None, z=0.0):
     return lines, proposals, report
 
 
-def run_js(P, walls, angles):
+def run_js(P, walls, angles, dxf_path=None, z=0.0):
     if walls != "straight":
         return None  # browser version has straight walls only so far
     with tempfile.TemporaryDirectory() as td:
@@ -87,6 +87,9 @@ def run_js(P, walls, angles):
         subprocess.run(["node", str(HERE / "run_js.js"), str(td / "xy.f64"), str(td / "p.json"), str(td / "o.json")],
                        check=True)
         R = json.loads((td / "o.json").read_text())
+    if dxf_path:
+        S = lambda d: pyx.Seg(np.array(d["p0"]), np.array(d["p1"]), kind=d["kind"], note=d.get("note") or "")
+        pyx.write_dxf(str(dxf_path), [S(d) for d in R["lines"]], [S(d) for d in R["proposals"]], z)
     return R["lines"], R["proposals"], R["report"]
 
 
@@ -156,6 +159,8 @@ def main():
     ap.add_argument("--tol", type=float, default=0.025)
     ap.add_argument("--support", type=float, default=0.03)
     ap.add_argument("--no-js", action="store_true")
+    ap.add_argument("--js-only", action="store_true", help="score the browser engine only (fast)")
+    ap.add_argument("--tag", default="", help="suffix for saved result/DXF names, e.g. v3")
     ap.add_argument("--modes", default="all", help="e.g. straight/exact,straight/best (default: all)")
     ap.add_argument("--save", action="store_true", help="write results/<date>.json")
     a = ap.parse_args()
@@ -173,18 +178,18 @@ def main():
         res = {}
         modes = MODES if a.modes == "all" else [tuple(m.split("/")) for m in a.modes.split(",")]
         for walls, angles in modes:
-            for eng, fn in (("py", run_python), ("js", None if a.no_js else run_js)):
+            for eng, fn in (("py", None if a.js_only else run_python), ("js", None if a.no_js else run_js)):
                 if fn is None:
                     continue
-                if eng == "py":
-                    dxf = HERE / "results" / "dxf" / f"{meta['name']}-auto-{walls}-{angles}.dxf"
+                if True:
+                    dxf = HERE / "results" / "dxf" / f"{meta['name']}-{eng}-{walls}-{angles}{'-' + a.tag if a.tag else ''}.dxf"
                     dxf.parent.mkdir(parents=True, exist_ok=True)
                     o = fn(P, walls, angles, dxf, float(np.median(f.z)))
-                else:
-                    o = fn(P, walls, angles)
+
                 if o is None:
                     continue
                 res[f"{eng}:{walls}/{angles}"] = score(man, o[0], o[1], scan, a.tol, a.support)
+                res[f"{eng}:{walls}/{angles}"]["report"] = o[2]
         out["pairs"][meta["name"]] = {"expect": meta.get("expect"), "results": res}
 
     cols = ["recall_all", "recall_supported", "recall_with_prop", "precision"]
@@ -199,7 +204,7 @@ def main():
                   + f"  {s['review_items']}")
     if a.save:
         (HERE / "results").mkdir(exist_ok=True)
-        p = HERE / "results" / f"{out['date']}.json"
+        p = HERE / "results" / f"{out['date']}{'-' + a.tag if a.tag else ''}.json"
         p.write_text(json.dumps(out, indent=1))
         print(f"\nsaved {p}")
 

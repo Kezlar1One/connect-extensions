@@ -1,0 +1,198 @@
+{
+ "date": "2026-12-15",
+ "tol_m": 0.025,
+ "pairs": {
+  "rm5": {
+   "expect": {
+    "walls": "straight",
+    "angles": "exact"
+   },
+   "results": {
+    "js:straight/exact": {
+     "manual_length_m": 13.14,
+     "scan_supported_share": 0.963,
+     "recall_all": 0.961,
+     "recall_supported": 0.998,
+     "recall_with_prop": 1.0,
+     "precision": 1.0,
+     "offset_mm": {
+      "median": 3.0,
+      "p90": 4.9
+     },
+     "corner_mm": {
+      "median": 3.6,
+      "max": 6.0
+     },
+     "angle_diff_deg": {
+      "median": 0.04,
+      "max": 0.15
+     },
+     "auto_lines": 5,
+     "review_items": 1,
+     "report": {
+      "main_direction_deg": -0.285,
+      "short_pieces_dropped": 0,
+      "wall_hung_objects": 0,
+      "duplicate_faces_dropped": 0,
+      "gaps_assumed": 0,
+      "offgrid_walls": 0,
+      "corners_assumed": 4,
+      "steps_assumed": 0,
+      "steps_proposed": 0,
+      "walls_behind_furniture_proposed": 0,
+      "walls": 4,
+      "segments_fitted": 5,
+      "walls_isolated_to_check": 0,
+      "assumed_length_m": 0.33,
+      "proposals_to_review": 1,
+      "doorway_gaps": 0,
+      "points_in": 281250,
+      "points_downsampled": 2333,
+      "cleanup": {
+       "stack_tol_mm": 15,
+       "face_dev95_mm": 7.8,
+       "stacked_trimmed": 1,
+       "proposals_tiny_to_assumed": 0,
+       "proposals_open_floor_dropped": 0,
+       "small_projections_flattened": 0,
+       "pieces_merged": 8,
+       "off_angle_flagged": 0,
+       "off_angle_proposals_dropped": 0,
+       "any_angle_corners_assumed": 0,
+       "any_angle_corners_proposed": 0,
+       "loose_pieces_dropped": 0
+      }
+     }
+    }
+   }
+  },
+  "slice1": {
+   "expect": {
+    "walls": "straight",
+    "angles": "best"
+   },
+   "results": {
+    "js:straight/exact": {
+     "manual_length_m": 148.71,
+     "scan_supported_share": 0.695,
+     "recall_all": 0.626,
+     "recall_supported": 0.899,
+     "recall_with_prop": 0.7,
+     "precision": 0.874,
+     "offset_mm": {
+      "median": 4.9,
+      "p90": 11.8
+     },
+     "corner_mm": {
+      "median": 55.2,
+      "max": 3255.2
+     },
+     "angle_diff_deg": {
+      "median": 0.1,
+      "max": 1.82
+     },
+     "auto_lines": 80,
+     "review_items": 34,
+     "report": {
+      "main_direction_deg": 0.083,
+      "short_pieces_dropped": 3,
+      "wall_hung_objects": 2,
+      "duplicate_faces_dropped": 3,
+      "gaps_assumed": 10,
+      "offgrid_walls": 0,
+      "corners_assumed": 27,
+      "steps_assumed": 0,
+      "steps_proposed": 1,
+      "walls_behind_furniture_proposed": 1,
+      "walls": 52,
+      "segments_fitted": 83,
+      "walls_isolated_to_check": 5,
+      "assumed_length_m": 4.72,
+      "proposals_to_review": 27,
+      "doorway_gaps": 5,
+      "points_in": 545943,
+      "points_downsampled": 18871,
+      "cleanup": {
+       "stack_tol_mm": 15,
+       "face_dev95_mm": 7.2,
+       "stacked_trimmed": 52,
+       "proposals_tiny_to_assumed": 3,
+       "proposals_open_floor_dropped": 0,
+       "small_projections_flattened": 2,
+       "pieces_merged": 36,
+       "off_angle_flagged": 1,
+       "off_angle_proposals_dropped": 0,
+       "any_angle_corners_assumed": 0,
+       "any_angle_corners_proposed": 0,
+       "loose_pieces_dropped": 3
+      }
+     }
+    }
+   }
+  },
+  "35al": {
+   "expect": {
+    "walls": "straight",
+    "angles": "exact"
+   },
+   "results": {
+    "js:straight/exact": {
+     "manual_length_m": 144.84,
+     "scan_supported_share": 0.797,
+     "recall_all": 0.717,
+     "recall_supported": 0.883,
+     "recall_with_prop": 0.785,
+     "precision": 0.6,
+     "offset_mm": {
+      "median": 3.6,
+      "p90": 6.3
+     },
+     "corner_mm": {
+      "median": 53.9,
+      "max": 1371.8
+     },
+     "angle_diff_deg": {
+      "median": 0.05,
+      "max": 2.51
+     },
+     "auto_lines": 197,
+     "review_items": 84,
+     "report": {
+      "main_direction_deg": -0.115,
+      "short_pieces_dropped": 77,
+      "wall_hung_objects": 18,
+      "duplicate_faces_dropped": 9,
+      "gaps_assumed": 59,
+      "offgrid_walls": 5,
+      "corners_assumed": 78,
+      "steps_assumed": 0,
+      "steps_proposed": 3,
+      "walls_behind_furniture_proposed": 2,
+      "walls": 121,
+      "segments_fitted": 212,
+      "walls_isolated_to_check": 7,
+      "assumed_length_m": 18.14,
+      "proposals_to_review": 75,
+      "doorway_gaps": 4,
+      "points_in": 9609999,
+      "points_downsampled": 81001,
+      "cleanup": {
+       "stack_tol_mm": 22.7,
+       "face_dev95_mm": 15.1,
+       "stacked_trimmed": 177,
+       "proposals_tiny_to_assumed": 7,
+       "proposals_open_floor_dropped": 3,
+       "small_projections_flattened": 8,
+       "pieces_merged": 131,
+       "off_angle_flagged": 6,
+       "off_angle_proposals_dropped": 4,
+       "any_angle_corners_assumed": 0,
+       "any_angle_corners_proposed": 1,
+       "loose_pieces_dropped": 8
+      }
+     }
+    }
+   }
+  }
+ }
+}

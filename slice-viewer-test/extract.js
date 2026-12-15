@@ -26,6 +26,8 @@
     dup_tol: 0.05, dup_overlap: 0.80,
     behind_max: 1.0, front_max: 0.10, object_min_off: 0.015, object_max_len: 2.0, behind_reach: 1.5,
     min_wall: 0.30, connect_tol: 0.06,
+    offgrid_min_len: 1.0, offgrid_min_density: 40.0,
+    cleanup: true,                 // floor-plan clean-up stage (fixes 3–10)
   };
 
   // ------------------------------------------------------------ small numeric helpers
@@ -204,6 +206,227 @@
     return Math.atan2(Math.sin(ref), Math.cos(ref)) / 4;
   }
 
+  // ------------------------------------------------------------ floor-plan clean-up
+  // Turns the raw extraction into a floor plan: one line per wall run, no stacked or tiny
+  // pieces, no loose clutter, corners closed at any angle. Thresholds are listed (with their
+  // reasons) in floorplan-extraction/DESIGN-NOTES.md → "Threshold table".
+  function cleanupPlan(segs, proposals, ctx) {
+    const P = ctx.points;                 // downsampled scan, Float64Array [x0,y0,x1,y1,…]
+    const rep = {};
+    const T = ctx.thresholds;
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+    const len = (sg) => Math.hypot(sg.p1[0] - sg.p0[0], sg.p1[1] - sg.p0[1]);
+    const dir = (sg) => { const L = len(sg) || 1; return [(sg.p1[0] - sg.p0[0]) / L, (sg.p1[1] - sg.p0[1]) / L]; };
+    const angDiff = (a, b) => { const c = Math.abs(a[0] * b[0] + a[1] * b[1]); return Math.acos(Math.min(1, c)) * 180 / Math.PI; };
+    const ptSeg = (p, sg) => {
+      const ab = sub(sg.p1, sg.p0), L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1e-12;
+      const t = Math.max(0, Math.min(1, ((p[0] - sg.p0[0]) * ab[0] + (p[1] - sg.p0[1]) * ab[1]) / L2));
+      return Math.hypot(sg.p0[0] + t * ab[0] - p[0], sg.p0[1] + t * ab[1] - p[1]);
+    };
+    // grid for "is there scan near this point"
+    const cell = 0.025, grid = new Set();   // "near scan" = within about 2.5–5 cm
+    for (let i = 0; i < P.length; i += 2) grid.add(Math.floor(P[i] / cell) + "," + Math.floor(P[i + 1] / cell));
+    const nearScan = (p) => {
+      const cx = Math.floor(p[0] / cell), cy = Math.floor(p[1] / cell);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (grid.has((cx + dx) + "," + (cy + dy))) return true;
+      return false;
+    };
+    const support = (sg) => {
+      const L = len(sg), n = Math.max(2, Math.ceil(L / 0.02)); let k = 0;
+      for (let i = 0; i <= n; i++) { const t = i / n; if (nearScan([sg.p0[0] + t * (sg.p1[0] - sg.p0[0]), sg.p0[1] + t * (sg.p1[1] - sg.p0[1])])) k++; }
+      return k / (n + 1);
+    };
+    const RANK = { fitted: 0, object: 1, assumed: 2, isolated: 3, proposed: 4, doorway: 4 };
+    let all = segs.concat(proposals).filter((sg) => len(sg) > 1e-4);
+
+    // --- line runs: parallel and within the stacking tolerance → same physical face
+    // project b onto a's line: returns [t0, t1] along a (in metres from a.p0) and offset
+    const onLine = (a, b) => {
+      const d = dir(a), n = [-d[1], d[0]];
+      const pr = (p) => [(p[0] - a.p0[0]) * d[0] + (p[1] - a.p0[1]) * d[1], (p[0] - a.p0[0]) * n[0] + (p[1] - a.p0[1]) * n[1]];
+      const q0 = pr(b.p0), q1 = pr(b.p1);
+      return { t0: Math.min(q0[0], q1[0]), t1: Math.max(q0[0], q1[0]), off: Math.max(Math.abs(q0[1]), Math.abs(q1[1])) };
+    };
+    const at = (a, t) => { const d = dir(a); return [a.p0[0] + d[0] * t, a.p0[1] + d[1] * t]; };
+
+    // (3) stacked lines: a weaker line alongside a stronger one (≤ stack tol) loses the overlap
+    let nStack = 0;
+    all.sort((a, b) => (RANK[a.kind] - RANK[b.kind]) || (len(b) - len(a)));
+    const out = [];
+    for (const b of all) {
+      let pieces = [b];
+      for (const a of out) {
+        if (angDiff(dir(a), dir(b)) > T.parallel_deg) continue;
+        const next = [];
+        for (const pc of pieces) {
+          const r = onLine(a, pc);
+          const La = len(a);
+          if (r.off > T.stack_tol || r.t1 <= 0 || r.t0 >= La) { next.push(pc); continue; }
+          // trim pc to the parts outside [0, La] along a
+          const d = dir(pc), s0 = onLine(a, { p0: pc.p0, p1: pc.p0 }).t0;
+          const sgn = (d[0] * dir(a)[0] + d[1] * dir(a)[1]) >= 0 ? 1 : -1;
+          const tAt = (ta) => (ta - s0) * sgn;      // a-coordinate → distance along pc from pc.p0
+          const Lp = len(pc);
+          const cut0 = Math.max(0, Math.min(Lp, tAt(sgn > 0 ? 0 : La))), cut1 = Math.max(0, Math.min(Lp, tAt(sgn > 0 ? La : 0)));
+          const lo = Math.min(cut0, cut1), hi = Math.max(cut0, cut1);
+          nStack++;
+          if (lo > T.min_piece) next.push(Object.assign({}, pc, { p0: pc.p0.slice(), p1: at(pc, lo) }));
+          if (Lp - hi > T.min_piece) next.push(Object.assign({}, pc, { p0: at(pc, hi), p1: pc.p1.slice() }));
+        }
+        pieces = next;
+        if (!pieces.length) break;
+      }
+      out.push(...pieces);
+    }
+    all = out;
+    rep.stacked_trimmed = nStack;
+
+    // (5) proposals: tiny ones become assumed; (4) ones crossing open floor are dropped
+    let nTiny = 0, nOpen = 0;
+    all = all.filter((sg) => {
+      if (sg.kind !== "proposed") return true;
+      const L = len(sg);
+      if (L < T.absorb_len) { sg.kind = "assumed"; sg.note = (sg.note || "") + " (tiny, assumed)"; nTiny++; return true; }
+      const alongWall = all.some((o) => o !== sg && (o.kind === "fitted") && angDiff(dir(o), dir(sg)) <= T.parallel_deg && onLine(o, sg).off <= T.stack_tol);
+      if (!alongWall && L > T.open_floor_min && support(sg) < T.open_floor_support) { nOpen++; return false; }
+      return true;
+    });
+    rep.proposals_tiny_to_assumed = nTiny;
+    rep.proposals_open_floor_dropped = nOpen;
+
+    // (10) small projections (frames, sills): a short fitted piece ≤ proj depth proud of a
+    // parallel wall line that continues past it → flatten into the wall line
+    let nProj = 0;
+    const isWall = (o) => o.kind === "fitted" || o.kind === "assumed";
+    for (const s of all.filter((x) => x.kind === "fitted" && len(x) <= T.proj_width)) {
+      const host = all.find((o) => o !== s && o.kind === "fitted" && len(o) > len(s) && angDiff(dir(o), dir(s)) <= T.parallel_deg &&
+                                   (() => { const r = onLine(o, s); return r.off > T.stack_tol && r.off <= T.proj_depth &&
+                                            r.t1 >= -T.assume_gap && r.t0 <= len(o) + T.assume_gap; })());
+      if (!host) continue;
+      // returns joining the bump to the wall: short, roughly perpendicular, touching s
+      const rets = all.filter((o) => o !== s && isWall(o) && len(o) <= T.proj_depth + T.stack_tol && angDiff(dir(o), dir(s)) > 45 &&
+                                     (ptSeg(o.p0, s) < T.connect_tol || ptSeg(o.p1, s) < T.connect_tol));
+      const r = onLine(host, s);
+      s.flatten = true; rets.forEach((o) => { o.flatten = true; });
+      // carry the host line across the bump (assumed where it had no scan)
+      all.push({ p0: at(host, Math.max(r.t0, -T.assume_gap)), p1: at(host, Math.min(r.t1, len(host) + T.assume_gap)),
+                 kind: "assumed", family: host.family, wall: -1, note: "wall behind small projection (frame/sill)", group: -1 });
+      nProj++;
+    }
+    all = all.filter((o) => !o.flatten);
+    rep.small_projections_flattened = nProj;
+
+    // (9) one line per wall run: merge collinear, touching fitted/assumed pieces; tiny assumed
+    // stubs are absorbed into the fitted line
+    let nMerged = 0, changed = true;
+    while (changed) {
+      changed = false;
+      for (let i = 0; i < all.length && !changed; i++) {
+        const a = all[i];
+        if (!isWall(a)) continue;
+        for (let j = 0; j < all.length; j++) {
+          const b = all[j];
+          if (i === j || !isWall(b) || angDiff(dir(a), dir(b)) > T.parallel_deg) continue;
+          const r = onLine(a, b);
+          if (r.off > T.stack_tol || r.t0 > len(a) + T.connect_tol || r.t1 < -T.connect_tol) continue;
+          const sameKind = a.kind === b.kind;
+          const absorb = (a.kind === "fitted" && b.kind === "assumed" && len(b) < T.absorb_len) ||
+                         (b.kind === "fitted" && a.kind === "assumed" && len(a) < T.absorb_len);
+          if (!sameKind && !absorb) continue;
+          const keep = a.kind === "fitted" || !absorb ? a : b;
+          const lo = Math.min(0, r.t0), hi = Math.max(len(a), r.t1);
+          const merged = Object.assign({}, keep, { p0: at(a, lo), p1: at(a, hi), kind: absorb ? "fitted" : a.kind });
+          all.splice(Math.max(i, j), 1); all.splice(Math.min(i, j), 1); all.push(merged);
+          nMerged++; changed = true; break;
+        }
+      }
+    }
+    rep.pieces_merged = nMerged;
+
+    // (6) off-angle strays: building directions = angles carrying ≥ dir_min_len of fitted line
+    const bins = new Map();
+    for (const o of all) if (o.kind === "fitted") {
+      const d = dir(o); let a = Math.atan2(d[1], d[0]) * 180 / Math.PI; a = ((a % 90) + 90) % 90;
+      const k = Math.round(a * 2) / 2; bins.set(k, (bins.get(k) || 0) + len(o));
+    }
+    const dirs = [...bins.entries()].filter(([, L]) => L >= T.dir_min_len).map(([k]) => k);
+    const offBy = (o) => { const d = dir(o); let a = Math.atan2(d[1], d[0]) * 180 / Math.PI; a = ((a % 90) + 90) % 90;
+      return Math.min(...dirs.map((k) => { const x = Math.abs(a - k) % 90; return Math.min(x, 90 - x); })); };
+    let nOff = 0;
+    if (dirs.length) for (const o of all) if (o.kind === "fitted" && len(o) < T.dir_min_len && offBy(o) > T.off_angle_deg) {
+      o.kind = "isolated"; o.note = "off-angle piece – check"; nOff++;
+    }
+    rep.off_angle_flagged = nOff;
+    // proposals must also follow a building direction
+    const nPropBefore = all.length;
+    if (dirs.length) all = all.filter((o) => !(o.kind === "proposed" && offBy(o) > T.off_angle_deg));
+    rep.off_angle_proposals_dropped = nPropBefore - all.length;
+
+    // (8) corners at any angle: close free ends of non-parallel lines at their intersection
+    const lineLike = (o) => isWall(o) || o.kind === "proposed" || o.kind === "doorway";
+    const isFree = (o, end) => { const p = o[end];
+      return !all.some((q) => q !== o && lineLike(q) && ptSeg(p, q) < T.connect_tol); };
+    let nCorner = 0, nCornerProp = 0;
+    const walls = all.filter((o) => o.kind === "fitted");
+    const freeEnds = [];
+    for (const o of walls) for (const e of ["p0", "p1"]) if (isFree(o, e)) freeEnds.push([o, e]);
+    const used = new Set();
+    for (let i = 0; i < freeEnds.length; i++) {
+      const [a, ea] = freeEnds[i];
+      if (used.has(i)) continue;
+      let best = null;
+      for (let j = 0; j < freeEnds.length; j++) {
+        if (i === j || used.has(j)) continue;
+        const [b, eb] = freeEnds[j];
+        if (b === a || angDiff(dir(a), dir(b)) < T.corner_min_deg) continue;
+        const da = dir(a), db = dir(b), den = da[0] * db[1] - da[1] * db[0];
+        if (Math.abs(den) < 1e-9) continue;
+        const w = sub(b.p0, a.p0), t = (w[0] * db[1] - w[1] * db[0]) / den;
+        const X = [a.p0[0] + t * da[0], a.p0[1] + t * da[1]];
+        // the corner must lie beyond (or just inside) each free end
+        const ext = (o, e) => { const d = dir(o), s = e === "p1" ? 1 : -1, p = o[e];
+          return s * ((X[0] - p[0]) * d[0] + (X[1] - p[1]) * d[1]); };
+        const e1 = ext(a, ea), e2 = ext(b, eb);
+        if (e1 < -T.connect_tol || e2 < -T.connect_tol) continue;
+        const reach = Math.max(e1, e2);
+        const lim = Math.min(T.propose_corner_max, Math.max(T.propose_corner, T.propose_corner_frac * Math.max(len(a), len(b))));
+        if (reach > lim) continue;
+        if (!best || reach < best.reach) best = { j, X, reach, b, eb };
+      }
+      if (!best) continue;
+      used.add(i); used.add(best.j);
+      const kind = best.reach <= T.assume_corner ? "assumed" : "proposed";
+      for (const [o, e] of [[a, ea], [best.b, best.eb]]) {
+        if (Math.hypot(best.X[0] - o[e][0], best.X[1] - o[e][1]) < 1e-3) continue;
+        all.push({ p0: o[e].slice(), p1: best.X.slice(), kind, family: o.family, wall: -1,
+                   note: `corner closure ${best.reach.toFixed(2)} m (any angle)`, group: -1 });
+      }
+      if (kind === "assumed") nCorner++; else nCornerProp++;
+    }
+    rep.any_angle_corners_assumed = nCorner;
+    rep.any_angle_corners_proposed = nCornerProp;
+
+    // (7) floor plan, not loose linework: drop small connected groups that touch nothing else
+    const graphLike = all.filter((o) => lineLike(o) || o.kind === "isolated");
+    const parent = graphLike.map((_, k) => k);
+    const find = (k) => (parent[k] === k ? k : (parent[k] = find(parent[k])));
+    for (let i = 0; i < graphLike.length; i++) for (let j = i + 1; j < graphLike.length; j++) {
+      const a = graphLike[i], b = graphLike[j];
+      if (ptSeg(a.p0, b) < T.connect_tol || ptSeg(a.p1, b) < T.connect_tol || ptSeg(b.p0, a) < T.connect_tol || ptSeg(b.p1, a) < T.connect_tol)
+        parent[find(i)] = find(j);
+    }
+    const compLen = new Map();
+    graphLike.forEach((o, k) => { const r = find(k); compLen.set(r, (compLen.get(r) || 0) + (o.kind === "proposed" || o.kind === "doorway" ? 0 : len(o))); });
+    const drop = new Set();
+    graphLike.forEach((o, k) => { if (compLen.get(find(k)) < T.loose_min_len) drop.add(o); });
+    rep.loose_pieces_dropped = drop.size;
+    all = all.filter((o) => !drop.has(o));
+
+    // final: drop crumbs
+    all = all.filter((o) => len(o) >= T.min_piece || o.kind === "assumed");
+    return { segs: all.filter((o) => RANK[o.kind] !== 4), proposals: all.filter((o) => RANK[o.kind] === 4), report: rep };
+  }
+
   // ------------------------------------------------------------ main
   function extractFloorplan(xy, userParams) {
     const prm = Object.assign({}, DEFAULTS, userParams || {});
@@ -376,6 +599,16 @@
 
     // ---- wall-hung objects
     const objects = [];
+    // face lines as scanned, before any object removal (family, offset, pieces)
+    const faceSnapshot = walls.map((w) => [w.family, medO(w), w.pieces.slice()]);
+    const lineSupport = (family, o, t0, t1, tolO) => {
+      let tot = 0;
+      for (const [fam, of, pcs] of faceSnapshot) {
+        if (fam !== family || Math.abs(of - o) > tolO) continue;
+        for (const [a_, b_] of pcs) tot += Math.max(0, Math.min(b_, t1) - Math.max(a_, t0));
+      }
+      return tot;
+    };
     let changed = true;
     while (changed) {
       changed = false;
@@ -414,6 +647,13 @@
           }
           const t0 = keepObj[0][0], t1 = keepObj[keepObj.length - 1][1];
           if (t1 - t0 > prm.object_max_len) continue;
+          // context: the better-scanned face line along the shared stretch is the wall
+          {
+            const w0 = Math.min(Math.min(...b.pieces.map((q) => q[0])), t0) - prm.assume_gap;
+            const w1 = Math.max(Math.max(...b.pieces.map((q) => q[1])), t1) + prm.assume_gap;
+            if (lineSupport(f.family, medO(f), w0, w1, prm.object_min_off) >=
+                lineSupport(b.family, medO(b), w0, w1, prm.object_min_off)) continue;
+          }
           const of_ = medO(f);
           if (walls.some((u) => u.family !== f.family && Math.min(Math.abs(medO(u) - t0), Math.abs(medO(u) - t1)) < 0.10
                                 && gT0(u) - 0.3 <= of_ && of_ <= gT1(u) + 0.3)) continue;
@@ -529,7 +769,51 @@
       w.ends = { start: [first, "p0"], end: [last, "p1"] };
     });
     report.gaps_assumed = nAssumedGaps;
-    report.offgrid_walls = 0;  // not ported yet
+    // ---- off-grid walls (straight, exact): RANSAC lines among linear points of neither family
+    {
+      let seed = 1;
+      const rnd = () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      let rem = [];
+      for (let i = 0; i < nD; i++) if (lin[i] >= prm.linearity_min && !famH[i] && !famV[i]) rem.push([D[2 * i], D[2 * i + 1]]);
+      let nOff = 0;
+      for (let it = 0; it < 30 && rem.length >= 30; it++) {
+        let best = null, bestN = 0;
+        for (let k = 0; k < 200; k++) {
+          const i = Math.floor(rnd() * rem.length); let j = Math.floor(rnd() * rem.length);
+          if (i === j) continue;
+          let dx = rem[j][0] - rem[i][0], dy = rem[j][1] - rem[i][1];
+          const L = Math.hypot(dx, dy); if (L < 0.05) continue;
+          dx /= L; dy /= L;
+          const nx = -dy, ny = dx, px = rem[i][0], py = rem[i][1];
+          const inl = new Uint8Array(rem.length); let n = 0;
+          for (let q = 0; q < rem.length; q++) if (Math.abs((rem[q][0] - px) * nx + (rem[q][1] - py) * ny) < 0.015) { inl[q] = 1; n++; }
+          if (n > bestN) { bestN = n; best = inl; }
+        }
+        if (!best || bestN < 30) break;
+        const pts = rem.filter((_, q) => best[q]); rem = rem.filter((_, q) => !best[q]);
+        let cx = 0, cy = 0; for (const p of pts) { cx += p[0]; cy += p[1]; } cx /= pts.length; cy /= pts.length;
+        let sxx = 0, sxy = 0, syy = 0;
+        for (const p of pts) { const a = p[0] - cx, b = p[1] - cy; sxx += a * a; sxy += a * b; syy += b * b; }
+        const phi = 0.5 * Math.atan2(2 * sxy, sxx - syy), dx = Math.cos(phi), dy = Math.sin(phi);
+        let dang = ((phi - theta) + Math.PI / 4) % (Math.PI / 2); if (dang < 0) dang += Math.PI / 2;
+        if (Math.abs(dang - Math.PI / 4) < tol) continue;  // dang−π/4 = deviation from the grid
+        const tt = pts.map((p) => (p[0] - cx) * dx + (p[1] - cy) * dy).sort((a, b) => a - b);
+        let s0 = 0;
+        for (let k = 1; k <= tt.length; k++) {
+          if (k === tt.length || tt[k] - tt[k - 1] > 0.10) {
+            const length = tt[k - 1] - tt[s0];
+            if (length >= prm.offgrid_min_len && (k - s0) / length >= prm.offgrid_min_density) {
+              segs.push({ p0: [cx + dx * tt[s0], cy + dy * tt[s0]], p1: [cx + dx * tt[k - 1], cy + dy * tt[k - 1]],
+                          kind: "fitted", family: "offgrid", wall: -1, note: "off-grid wall", group: -1 });
+              nOff++;
+            }
+            s0 = k;
+          }
+        }
+      }
+      report.offgrid_walls = nOff;
+    }
 
     // ---- corners and T-junctions
     const ends = [];
@@ -753,8 +1037,31 @@
     report.points_in = nP;
     report.points_downsampled = nD;
 
+    let outSegs = segs, outProps = proposals;
+    if (prm.cleanup) {
+      // thresholds derived from this scan where possible (see DESIGN-NOTES "Threshold table")
+      const dev = walls.map((w) => w.dev95_mm).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+      const dev95 = dev.length ? dev[Math.floor(dev.length / 2)] / 1000 : 0.012;
+      const T = {
+        stack_tol: Math.min(0.030, Math.max(0.015, 1.5 * dev95)),  // two lines closer than the face's own scatter band are one face
+        parallel_deg: 2.0,
+        min_piece: 2 * prm.voxel,                                   // below 2 voxels a piece is noise
+        absorb_len: 0.10,                                           // GUESS: assumed stubs shorter than this fold into the wall line
+        open_floor_min: 0.30, open_floor_support: 0.30,             // GUESS: proposals > 0.3 m with < 30% scan along them and not on a wall line
+        proj_depth: 0.045, proj_width: 0.30,                        // GUESS: frames/sills/architraves; real nibs are deeper (≥ ~50 mm)
+        assume_gap: prm.assume_gap, connect_tol: prm.connect_tol,
+        dir_min_len: 2.0, off_angle_deg: 3.0,                       // GUESS: a building direction carries ≥ 2 m of wall
+        corner_min_deg: 10.0,
+        assume_corner: prm.assume_corner, propose_corner: prm.propose_corner,
+        propose_corner_frac: prm.propose_corner_frac, propose_corner_max: prm.propose_corner_max,
+        loose_min_len: 1.0,                                         // GUESS: a connected group under 1 m touching nothing is clutter
+      };
+      const cl = cleanupPlan(segs, proposals, { points: D, thresholds: T });
+      outSegs = cl.segs; outProps = cl.proposals;
+      report.cleanup = Object.assign({ stack_tol_mm: +(T.stack_tol * 1000).toFixed(1), face_dev95_mm: +(dev95 * 1000).toFixed(1) }, cl.report);
+    }
     const clean = (sg) => ({ p0: [sg.p0[0], sg.p0[1]], p1: [sg.p1[0], sg.p1[1]], kind: sg.kind, note: sg.note });
-    return { lines: segs.map(clean), proposals: proposals.map(clean), report };
+    return { lines: outSegs.map(clean), proposals: outProps.map(clean), report };
   }
 
   const api = { extractFloorplan, DEFAULTS };
