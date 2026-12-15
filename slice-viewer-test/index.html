@@ -31,6 +31,10 @@
     .help-tip { display: none; position: absolute; z-index: 10; left: 0; right: 0; top: 100%; margin-top: -4px; padding: 10px 12px; background: #fff; border: 1px solid #cfd5de; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.14); }
     .help-tip .steps { margin: 0; }
     .help-wrap:hover .help-tip, .help-title:focus-within + .help-tip, .help-title:focus + .help-tip { display: block; }
+    .tbc { position: relative; }
+    .help-sum { cursor: pointer; }
+    .help-sum .help-tip { font-weight: normal; cursor: default; }
+    .help-sum .help-btn:hover + .help-tip, .help-sum .help-btn:focus + .help-tip { display: block; }
     .steps { margin: 4px 0 8px; padding-left: 18px; }
     .steps li { margin-bottom: 4px; }
     .tb-icon { display: inline-flex; align-items: center; gap: 1px; padding: 1px 4px; border: 1px solid #ccd; border-radius: 4px; background: #f3f4f7; vertical-align: middle; color: #333; font-size: 10px; }
@@ -102,7 +106,15 @@
       <button id="btn-save-tc" type="button" class="secondary" disabled hidden>Save to Connect</button>
     </div>
     <details id="tbc" class="tbc">
-      <summary>TBC feature codes <button type="button" class="help-btn" title="Load your FXL and choose a feature code for each line type. The export is a point file (P,E,N,Z,Code) with string numbers (W1, W2…); run Process Feature Codes in TBC to rebuild the lines with your layers and line styles.">?</button></summary>
+      <summary class="help-sum">TBC feature codes <button type="button" class="help-btn" aria-label="How TBC feature codes work" aria-describedby="help-tbc">?</button>
+        <div id="help-tbc" class="help-tip" role="tooltip">
+          <ol class="small steps">
+            <li><b>Load FXL…</b> and pick your feature code library.</li>
+            <li>Choose a <b>feature code</b> for each line type.</li>
+            <li>Export: a <b>point file</b> (P,E,N,Z,Code) with string numbers (W1, W2…).</li>
+            <li>In TBC, run <b>Process Feature Codes</b> to rebuild the lines with your layers and line styles.</li>
+          </ol>
+        </div></summary>
       <div class="row">
         <label class="secondary filebtn">Load FXL…<input id="fxl-file" type="file" accept=".fxl,.xml" hidden></label>
         <span id="fxl-name" class="muted small"></span>
