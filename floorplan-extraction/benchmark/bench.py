@@ -69,7 +69,7 @@ def read_manual(path):
 
 def run_python(P, walls, angles, dxf_path=None, z=0.0):
     prm = pyx.Params(walls=walls, angles=angles)
-    _, segs, props, report = pyx.extract(P, prm, None)
+    _, segs, props, report = pyx.extract(P[:, :2], prm, None)
     if dxf_path:
         pyx.write_dxf(str(dxf_path), segs, props, z)
     lines = [dict(p0=s.p0.tolist(), p1=s.p1.tolist(), kind=s.kind) for s in segs]
@@ -82,9 +82,11 @@ def run_js(P, walls, angles, dxf_path=None, z=0.0):
         return None  # browser version has straight walls only so far
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
-        np.ascontiguousarray(P, dtype="<f8").tofile(td / "xy.f64")
+        np.ascontiguousarray(P[:, :2], dtype="<f8").tofile(td / "xy.f64")
+        if P.shape[1] > 2:
+            np.ascontiguousarray(P[:, 2], dtype="<f8").tofile(td / "z.f64")
         (td / "p.json").write_text(json.dumps({"angles": angles}))
-        subprocess.run(["node", str(HERE / "run_js.js"), str(td / "xy.f64"), str(td / "p.json"), str(td / "o.json")],
+        subprocess.run(["node", str(HERE / "run_js.js"), str(td / "xy.f64"), str(td / "p.json"), str(td / "o.json")] + ([str(td / "z.f64")] if P.shape[1] > 2 else []),
                        check=True)
         R = json.loads((td / "o.json").read_text())
     if dxf_path:
@@ -172,8 +174,8 @@ def main():
         if not sp.exists() and meta.get("slice_external"):
             sp = Path(meta["slice_external"])  # large slices live outside git
         f = laspy.read(sp)
-        P = np.c_[f.x, f.y]
-        scan = cKDTree(P)
+        P = np.c_[f.x, f.y, f.z]
+        scan = cKDTree(P[:, :2])
         man = read_manual(d / meta.get("manual", "manual.dxf"))
         res = {}
         modes = MODES if a.modes == "all" else [tuple(m.split("/")) for m in a.modes.split(",")]

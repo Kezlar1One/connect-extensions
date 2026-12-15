@@ -222,13 +222,13 @@ async function clearLines() {
 // (falls back to running in the panel if workers aren't available)
 let worker = null;
 const buildV = (() => { const sc = [...document.scripts].find((x) => /app\.js\?v=/.test(x.src)); const m = sc && sc.src.match(/v=(\d+)/); return m ? m[1] : ""; })();
-function runExtraction(xy) {
+function runExtraction(xy, z) {
   try { if (!worker) worker = new Worker(`extract-worker.js?v=${buildV}`); } catch (e) { worker = null; }
-  if (!worker) return Promise.resolve(FloorplanExtract.extractFloorplan(xy));
+  if (!worker) return Promise.resolve(FloorplanExtract.extractFloorplan(xy, undefined, z));
   return new Promise((resolve, reject) => {
     worker.onmessage = (e) => (e.data.ok ? resolve(e.data.result) : reject(new Error(e.data.error)));
-    worker.onerror = (e) => { worker = null; log(`extraction worker failed (${e.message || "error"}) – running in the panel`); resolve(FloorplanExtract.extractFloorplan(xy)); };
-    worker.postMessage({ xy: xy.slice(), v: buildV });
+    worker.onerror = (e) => { worker = null; log(`extraction worker failed (${e.message || "error"}) – running in the panel`); resolve(FloorplanExtract.extractFloorplan(xy, undefined, z)); };
+    worker.postMessage({ xy: xy.slice(), z: z ? z.slice() : null, v: buildV });
   });
 }
 
@@ -517,7 +517,7 @@ $("btn-rerun").addEventListener("click", async () => {
   const t = performance.now();
   try {
     await new Promise((r) => setTimeout(r, 30));   // let the button change paint first
-    const result = await runExtraction(lastCut.xy);
+    const result = await runExtraction(lastCut.xy, lastCut.z);
     btn.textContent = "Drawing lines…";
     lastDraw.result = result;
     for (const c of review.changes) c.fresh = false;   // after a re-run, removed lines are hidden unless "Show removed"
@@ -618,7 +618,7 @@ $("btn-run").addEventListener("click", async () => {
     $("run-status").textContent = `Extracting walls from ${nKept.toLocaleString()} points…`;
     await new Promise((r) => setTimeout(r, 30));   // let the UI update
     $("progress").hidden = false; $("progress").removeAttribute("value");   // moving bar while extracting
-    const result = await runExtraction(cut.xy);
+    const result = await runExtraction(cut.xy, cut.z);
     const t2 = performance.now();
     // draw just under the top of the box, so lines sit above the slice's points in top view
     if (review.changes.length) log(`new slice: ${review.changes.length} change(s) from the last run cleared`);
@@ -668,8 +668,8 @@ $("btn-clear").addEventListener("click", async () => {
 // marked "Not a wall".
 const DXF_LAYERS = {
   fitted: ["FP-FITTED", 3, "CONTINUOUS"], isolated: ["FP-CHECK", 30, "CONTINUOUS"],
-  assumed: ["FP-ASSUMED", 4, "CONTINUOUS"], proposed: ["FP-PROPOSED", 6, "DASHED"],
-  doorway: ["FP-DOORWAY-GAP", 1, "DASHED"], hint: ["FP-USER-HINT", 5, "CONTINUOUS"],
+  assumed: ["FP-ASSUMED", 4, "CONTINUOUS"], proposed: ["FP-PROPOSED", 6, "CONTINUOUS"],
+  doorway: ["FP-DOORWAY-GAP", 1, "CONTINUOUS"], hint: ["FP-USER-HINT", 5, "CONTINUOUS"],
   window: ["FP-GLAZING", 2, "CONTINUOUS"], object: ["FP-WALL-OBJECT", 8, "CONTINUOUS"],
 };
 function writeDxf(segs, z) {

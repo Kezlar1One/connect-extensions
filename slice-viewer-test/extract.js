@@ -1,7 +1,8 @@
 /* Floorplan face extraction – JavaScript port of prototype/extract.py (straight walls).
  *
- * extractFloorplan(xy, params?) -> { lines, proposals, report }
+ * extractFloorplan(xy, params?, z?) -> { lines, proposals, report }
  *   xy: Float64Array [x0, y0, x1, y1, ...] in metres (a horizontal slice)
+ *   z:  optional heights, one per point (enables the top-of-slice check, fix 12)
  *   lines / proposals: [{ p0: [x, y], p1: [x, y], kind, note }]
  *
  * Ported: downsampling, two-scale local directions, main direction, 0°/90° families,
@@ -27,7 +28,7 @@
     behind_max: 1.0, front_max: 0.10, object_min_off: 0.015, object_max_len: 2.0, behind_reach: 1.5,
     min_wall: 0.30, connect_tol: 0.06,
     offgrid_min_len: 1.0, offgrid_min_density: 40.0,
-    cleanup: true,                 // floor-plan clean-up stage (fixes 3–10)
+    cleanup: true,                 // floor-plan clean-up stage (fixes 3–10, 12, 13)
   };
 
   // ------------------------------------------------------------ small numeric helpers
@@ -249,6 +250,144 @@
     };
     const at = (a, t) => { const d = dir(a); return [a.p0[0] + d[0] * t, a.p0[1] + d[1] * t]; };
 
+    // is the band between two parallel faces filled with points (an object's top), or empty
+    // (the two faces of a wall)? Checked along the middle line of the band.
+    const occ = (p) => grid.has(Math.floor(p[0] / cell) + "," + Math.floor(p[1] / cell));
+    const bandFill = (o, q) => {
+      const r = onLine(o, q), d = dir(o), nrm = [-d[1], d[0]];
+      const sgn = ((q.p0[0] - o.p0[0]) * nrm[0] + (q.p0[1] - o.p0[1]) * nrm[1]) >= 0 ? 1 : -1;
+      const a = Math.max(0, r.t0), b = Math.min(len(o), r.t1), mid = sgn * r.off / 2;
+      let hit = 0, tot = 0;
+      for (let t = a; t <= b; t += cell) { tot++; if (occ([o.p0[0] + d[0] * t + nrm[0] * mid, o.p0[1] + d[1] * t + nrm[1] * mid])) hit++; }
+      return tot ? hit / tot : 0;
+    };
+    // connectors (assumed/proposed/doorway) hanging off removed pieces go with them, unless they
+    // lie along a surviving wall line
+    const dropWithConnectors = (gone) => {
+      for (let pass = 0; pass < 3 && gone.size; pass++) {
+        const more = new Set();
+        for (const o of all) {
+          if (gone.has(o) || !(o.kind === "assumed" || o.kind === "proposed" || o.kind === "doorway")) continue;
+          if (![...gone].some((g) => ptSeg(o.p0, g) < T.connect_tol || ptSeg(o.p1, g) < T.connect_tol)) continue;
+          const along = all.some((q) => !gone.has(q) && q.kind === "fitted" && angDiff(dir(q), dir(o)) <= T.parallel_deg && onLine(q, o).off <= T.stack_tol);
+          if (!along) more.add(o);
+        }
+        all = all.filter((o) => !gone.has(o));
+        gone = more;
+      }
+      all = all.filter((o) => !gone.has(o));
+    };
+
+    // (12) faces that only show at the top (or bottom) of the slice: sill fronts, desk edges,
+    // blinds. A wall has points through the whole slice height.
+    rep.top_only_dropped = 0; rep.top_only_flagged = 0;
+    if (ctx.z) {
+      const xy = ctx.xy, z = ctx.z, n = z.length;
+      const stp = Math.max(1, Math.floor(n / 50000)), zsm = [];
+      for (let i = 0; i < n; i += stp) zsm.push(z[i]);
+      zsm.sort((a, b) => a - b);
+      const zlo = zsm[Math.floor(0.005 * (zsm.length - 1))], zhi = zsm[Math.floor(0.995 * (zsm.length - 1))];
+      const NB = T.height_bands, bh = (zhi - zlo) / NB;
+      if (zhi - zlo >= 0.10) {                       // thinner slices can't tell
+        // bucket raw points into a 5 cm grid (counting sort)
+        const gc = 0.05;
+        let mnx = Infinity, mny = Infinity, mxx = -Infinity, mxy = -Infinity;
+        for (let i = 0; i < n; i++) { const x = xy[2 * i], y = xy[2 * i + 1]; if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y; }
+        const nx = Math.floor((mxx - mnx) / gc) + 1, ny = Math.floor((mxy - mny) / gc) + 1;
+        const start = new Int32Array(nx * ny + 1), cellOf = new Int32Array(n);
+        for (let i = 0; i < n; i++) { const c = Math.floor((xy[2 * i] - mnx) / gc) * ny + Math.floor((xy[2 * i + 1] - mny) / gc); cellOf[i] = c; start[c + 1]++; }
+        for (let c = 0; c < nx * ny; c++) start[c + 1] += start[c];
+        const fill = start.slice(0, nx * ny), idx = new Int32Array(n);
+        for (let i = 0; i < n; i++) idx[fill[cellOf[i]]++] = i;
+        const coverage = (sg) => {
+          const d = dir(sg), L = len(sg), cnt = new Int32Array(NB);
+          const x0 = Math.max(0, Math.floor((Math.min(sg.p0[0], sg.p1[0]) - T.face_tol - mnx) / gc)), x1 = Math.min(nx - 1, Math.floor((Math.max(sg.p0[0], sg.p1[0]) + T.face_tol - mnx) / gc));
+          const y0 = Math.max(0, Math.floor((Math.min(sg.p0[1], sg.p1[1]) - T.face_tol - mny) / gc)), y1 = Math.min(ny - 1, Math.floor((Math.max(sg.p0[1], sg.p1[1]) + T.face_tol - mny) / gc));
+          let tot = 0;
+          for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
+            const c = cx * ny + cy;
+            for (let k = start[c]; k < start[c + 1]; k++) {
+              const i = idx[k], px = xy[2 * i] - sg.p0[0], py = xy[2 * i + 1] - sg.p0[1];
+              const t = px * d[0] + py * d[1];
+              if (t < 0 || t > L || Math.abs(-px * d[1] + py * d[0]) > T.face_tol) continue;
+              const b = Math.min(NB - 1, Math.max(0, Math.floor((z[i] - zlo) / bh)));
+              cnt[b]++; tot++;
+            }
+          }
+          if (tot < 10) return 1;                    // too few points to judge: leave it alone
+          const need = Math.max(3, 0.02 * tot);
+          let k = 0; for (let b = 0; b < NB; b++) if (cnt[b] >= need) k++;
+          return k / NB;
+        };
+        const cov = new Map();
+        for (const sg of all) if (sg.kind === "fitted" || sg.kind === "isolated" || sg.kind === "object") cov.set(sg, coverage(sg));
+        const full = [...cov].filter(([, c]) => c >= T.height_cover_min).map(([o]) => o);
+        const gone = new Set();
+        for (const [sg, c] of cov) {
+          if (c >= T.height_cover_min) continue;
+          const behind = full.some((f) => {
+            if (angDiff(dir(f), dir(sg)) > T.parallel_deg) return false;
+            const r = onLine(f, sg), ov = Math.min(r.t1, len(f)) - Math.max(r.t0, 0);
+            if (r.off > T.top_behind_max || ov < 0.5 * len(sg)) return false;
+            // close behind: only if the band between is filled (sill top), not empty (other face of a wall)
+            return r.off > T.partner_max || bandFill(sg, f) >= T.fill_min;
+          });
+          if (behind) { gone.add(sg); rep.top_only_dropped++; continue; }
+          // both edges of an object's top (bench, desk): another low face alongside it
+          const pair = [...cov].some(([q, cq]) => q !== sg && cq < T.height_cover_min && angDiff(dir(q), dir(sg)) <= T.parallel_deg && (() => {
+            const r = onLine(sg, q), ov = Math.min(r.t1, len(sg)) - Math.max(r.t0, 0);
+            return r.off <= T.partner_max && ov >= 0.5 * Math.min(len(sg), len(q)); })());
+          if (pair) { gone.add(sg); rep.top_only_dropped++; continue; }
+          sg.kind = "isolated"; sg.note = `only seen in ${Math.round(c * NB)}/${NB} of the slice height – check`; rep.top_only_flagged++;
+        }
+        dropWithConnectors(gone);
+      }
+    }
+
+    // (13) lone free-standing faces: a real partial wall inside a room shows both faces. A piece
+    // with free ends, not part of a longer wall run, with scan on both sides (so not the
+    // outline) needs a partner face; with one, points filling the band between them mean we
+    // see the top of a solid object (bench), not a wall.
+    rep.lone_faces_flagged = 0; rep.object_tops_dropped = 0;
+    {
+      const solid = (o) => o.kind === "fitted" || o.kind === "assumed" || o.kind === "isolated" || o.kind === "object";
+      const faceLike = (o) => o.kind === "fitted" || o.kind === "isolated" || o.kind === "object";
+      const endFree = (o, p) => !all.some((q) => q !== o && solid(q) && ptSeg(p, q) < T.connect_tol);
+      const inRun = (o) => all.some((q) => q !== o && q.kind === "fitted" && angDiff(dir(q), dir(o)) <= T.parallel_deg && (() => {
+        const r = onLine(o, q); return r.off <= T.stack_tol && ((r.t1 <= 0 && r.t1 > -T.run_reach) || (r.t0 >= len(o) && r.t0 < len(o) + T.run_reach)); })());
+      const scanSide = (o, sgn) => {
+        const d = dir(o), nrm = [-d[1] * sgn, d[0] * sgn], L = len(o);
+        for (let t = 0; t <= L; t += Math.max(0.1, L / 10))
+          for (let off = T.side_min; off <= T.side_max; off += cell)
+            if (occ([o.p0[0] + d[0] * t + nrm[0] * off, o.p0[1] + d[1] * t + nrm[1] * off])) return true;
+        return false;
+      };
+      const gone = new Set(), lone = [];
+      for (const o of all) {
+        if (gone.has(o) || !(o.kind === "fitted" || o.kind === "isolated")) continue;
+        if (!endFree(o, o.p0) || !endFree(o, o.p1) || inRun(o)) continue;
+        if (!scanSide(o, 1) || !scanSide(o, -1)) continue;
+        let partner = null, best = Infinity;
+        for (const q of all) {
+          if (q === o || !faceLike(q) || angDiff(dir(q), dir(o)) > T.parallel_deg) continue;
+          const r = onLine(o, q), ov = Math.min(r.t1, len(o)) - Math.max(r.t0, 0);
+          if (r.off < T.partner_min || r.off > T.partner_max || ov < 0.5 * len(o)) continue;
+          if (r.off < best) { best = r.off; partner = { q, r }; }
+        }
+        if (!partner) { lone.push(o); continue; }
+        // band between the faces: share of cells holding points along the middle line
+        const { q, r } = partner;
+        if (r.off >= 0.08 && bandFill(o, q) >= T.fill_min) { gone.add(o); gone.add(q); rep.object_tops_dropped++; }
+      }
+      for (const o of lone) {
+        o.kind = "isolated"; o.note = "single face, free-standing – check"; rep.lone_faces_flagged++;
+        // it doesn't reach for walls: drop proposals leaving it (not ones along it)
+        all = all.filter((p) => !((p.kind === "proposed" || p.kind === "doorway") && (ptSeg(p.p0, o) < T.connect_tol || ptSeg(p.p1, o) < T.connect_tol) &&
+                                  !(angDiff(dir(p), dir(o)) <= T.parallel_deg && onLine(o, p).off <= T.stack_tol)));
+      }
+      dropWithConnectors(gone);
+    }
+
     // (3) stacked lines: a weaker line alongside a stronger one (≤ stack tol) loses the overlap
     let nStack = 0;
     all.sort((a, b) => (RANK[a.kind] - RANK[b.kind]) || (len(b) - len(a)));
@@ -428,7 +567,7 @@
   }
 
   // ------------------------------------------------------------ main
-  function extractFloorplan(xy, userParams) {
+  function extractFloorplan(xy, userParams, zs) {
     const prm = Object.assign({}, DEFAULTS, userParams || {});
     const report = {};
     const D = voxelDownsample(xy, prm.voxel);
@@ -1055,8 +1194,15 @@
         assume_corner: prm.assume_corner, propose_corner: prm.propose_corner,
         propose_corner_frac: prm.propose_corner_frac, propose_corner_max: prm.propose_corner_max,
         loose_min_len: 1.0,                                         // GUESS: a connected group under 1 m touching nothing is clutter
+        height_bands: 8, height_cover_min: 0.30,                    // clutter tops (sill, desk, blind, bench) fill 1–2/8 bands; walls 8/8, walls behind furniture 3–4/8 (35al). GUESS between
+        face_tol: 0.015,                                            // raw points within this of a line count as its face (≈ 2× face dev95)
+        top_behind_max: 0.80,                                       // GUESS: full-height wall behind a top-only face (35al desk edge 0.75 m)
+        partner_min: 0.05, partner_max: 0.40,                       // GUESS: normal wall thickness range (two faces of one wall)
+        fill_min: 0.40,                                             // GUESS: share of the band between two faces holding points → object top
+        run_reach: 3.0,                                             // GUESS: collinear wall piece within this = same wall run (scan gap)
+        side_min: 0.40, side_max: 3.0,                              // GUESS: band either side checked for scan (inside vs outline)
       };
-      const cl = cleanupPlan(segs, proposals, { points: D, thresholds: T });
+      const cl = cleanupPlan(segs, proposals, { points: D, thresholds: T, xy, z: zs && zs.length === nP ? zs : null });
       outSegs = cl.segs; outProps = cl.proposals;
       report.cleanup = Object.assign({ stack_tol_mm: +(T.stack_tol * 1000).toFixed(1), face_dev95_mm: +(dev95 * 1000).toFixed(1) }, cl.report);
     }

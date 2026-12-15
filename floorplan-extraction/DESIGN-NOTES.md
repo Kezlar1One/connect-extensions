@@ -73,6 +73,16 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
      never confused with a real nib, return or column. When built, check every pair: list
      each flattened bump (position, depth, width) and eyeball them on an overlay.
   Fixes 3–10 built in the browser engine and run as v3 (2026-12-15); user eyeballing v3.
+  **Fixes 11–13 built and run as v4 (2026-12-15, browser engine; engine now takes z).**
+  Built thresholds (GUESSES unless noted): height bands 8 over the slice's 0.5–99.5% z range
+  (skipped if under 0.10 m thick); a face is "top-only" under 0.30 cover (35al: clutter tops
+  1–2/8, walls 8/8, walls behind furniture 3–4/8, curtain 4/8; a first try at 0.6 dropped real
+  walls); face_tol 15 mm; top-only face dropped if a full-height parallel face is within 0.80 m
+  behind it (within 0.40 m only when the band between is filled, so the other face of a wall
+  doesn't count), or if a second top-only face runs alongside within 0.40 m (both edges of a
+  bench/desk top); else flagged check. Fix 13: partner 0.05–0.40 m, band filled ≥ 40% → object
+  top; same wall run = collinear fitted piece within 3.0 m; outline test = scan 0.4–3.0 m on
+  both sides.
   **Next round (collected after v3, no re-run until the user says go):**
   11. Proposed lines are solid, not dashed (user: the dashes leave small gaps and don't
      look consistent). Tell them apart by layer and colour only. User confirmed: all

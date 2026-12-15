@@ -1189,8 +1189,8 @@ def write_dxf(path, segs, proposals, z):
     doc = ezdxf.new("R2010", setup=True)
     doc.units = ezdxf.units.M
     layers = {"fitted": ("FP-FITTED", 3, "CONTINUOUS"), "isolated": ("FP-CHECK", 30, "CONTINUOUS"),
-              "assumed": ("FP-ASSUMED", 4, "CONTINUOUS"), "proposed": ("FP-PROPOSED", 6, "DASHED"),
-              "doorway": ("FP-DOORWAY-GAP", 1, "DASHED"), "hint": ("FP-USER-HINT", 5, "CONTINUOUS"),
+              "assumed": ("FP-ASSUMED", 4, "CONTINUOUS"), "proposed": ("FP-PROPOSED", 6, "CONTINUOUS"),
+              "doorway": ("FP-DOORWAY-GAP", 1, "CONTINUOUS"), "hint": ("FP-USER-HINT", 5, "CONTINUOUS"),
               "window": ("FP-GLAZING", 2, "CONTINUOUS"),
               "object": ("FP-WALL-OBJECT", 8, "CONTINUOUS")}
     for name, col, lt in layers.values():

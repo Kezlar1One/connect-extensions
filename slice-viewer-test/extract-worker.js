@@ -4,7 +4,7 @@ self.onmessage = (e) => {
   try {
     if (!self.FloorplanExtract) importScripts(`extract.js?v=${e.data.v || ""}`);
     const t = Date.now();
-    const result = FloorplanExtract.extractFloorplan(e.data.xy, e.data.params);
+    const result = FloorplanExtract.extractFloorplan(e.data.xy, e.data.params, e.data.z);
     self.postMessage({ ok: true, result, ms: Date.now() - t });
   } catch (err) {
     self.postMessage({ ok: false, error: (err && err.message) || String(err) });
