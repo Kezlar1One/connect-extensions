@@ -289,6 +289,9 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
    walls, until doorway work is done.
 29. **Bring back the stats box** (2026-12-16) – REMIND the user: the results box (Points, Time,
    Walls, To review, Objects) is hidden for now (stats still in the Alpha event log).
+30. **Hotkeys need a click first** (2026-12-16) – review keys (1, Enter, Esc, Ctrl+Z) only work
+   after the panel has been clicked, because the viewer holds keyboard focus. Fix so they work
+   straight away; the "Keys (click this panel first)" hint is hidden (users won't follow it).
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
