@@ -36,8 +36,21 @@ function updateRunButton() {
   // step 2 waits for step 1: no clip box, no loading or choosing a cloud
   $("btn-files").disabled = !API || !currentBox || loadingSources;
   $("file").disabled = !currentBox;
+  refreshSourceLabels();
   const src = sources[Number($("file").value)];
   $("btn-run").disabled = !(currentBox && src && !src.problem) || !!abort;
+}
+
+// the cloud entry shows the clip box's slice thickness, so it follows the box as it changes
+function refreshSourceLabels() {
+  const sel = $("file");
+  const thick = currentBox ? ` · slice ${(currentBox.sizeZ / 1000).toFixed(2)} m thick` : "";
+  sources.forEach((s_, i) => {
+    if (s_.kind !== "rc" || !s_.cloudLabel) return;
+    s_.label = s_.cloudLabel + thick;
+    const o = sel.querySelector(`option[value="${i}"]`);
+    if (o) o.textContent = s_.problem ? `${s_.label} – ${s_.problem}` : s_.label;
+  });
 }
 
 // ---------------------------------------------------------------- clip box
@@ -124,7 +137,8 @@ async function listRealityCapture() {
       const m = await RcStream.readCloudInfo(pc.url);
       const t = m.tightBoundingBox || m.boundingBox;
       item.points = m.points;
-      item.label = `${Number(m.points).toLocaleString()} points, ${(t.uz - t.lz).toFixed(2)} m thick`;
+      item.cloudLabel = `${Number(m.points).toLocaleString()} points in cloud`;
+      item.label = item.cloudLabel;
       if (!Array.isArray(m.pointAttributes)) item.problem = `tiles stored as ${m.pointAttributes} (not supported yet)`;
     } catch (e) { item.problem = e.message; }
     out.push(item);
@@ -314,7 +328,7 @@ async function drawResult(result, zmm) {
   const ids = await addSegs(all.map((s) => ({ p0: s.p0, p1: s.p1, color: COLOURS[s.kind] || COLOURS.fitted })), zmm);
   shown = all.map((seg, i) => ({ seg, id: ids[i] }));
   for (const c of review.changes) c.ids = (c.fresh || $("rv-show-removed").checked) ? await addSegs(notWallMarks(c.segs), zmm) : [];
-  $("btn-clear").disabled = false;
+  $("btn-clear").disabled = false; $("btn-clear").hidden = false;   // shown once anything has been extracted
   renderReview();
   return all.length;
 }
