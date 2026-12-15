@@ -228,6 +228,8 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
    which then trip the "inside X / behind Y" rules. User: the tool can't be expected to
    separate them. Idea for later: test a candidate face as a mirror by reflecting the points
    across it and checking they match the room in front.
+26. **Class mapping / renaming** (2026-12-15) – a way to map or rename point classes (e.g.
+   Trimble 202/204/206) to wall/column/door. Later; users must never have to do it.
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
@@ -564,6 +566,10 @@ Needs thinking through before building the extension UI:
   from geometry: 202 wall (long thin vertical runs, linearity 0.99; high), 206 door (one 0.96 m
   thin piece sitting in a gap of a 202 line; high), 204 column/pilaster or jamb (9 compact
   0.2–0.7 m blobs touching walls; medium). Not confirmed by the user.
+- **Plan (user, 2026-12-15):** (1) test in Connect what the tool can and can't read of the
+  classes (Reality Capture tiles and LAS/LAZ from Explorer). (2) Three ways to run: no classes;
+  a clearly mapped TBC upload, using its classes; mapping can't be determined → run as
+  unclassified and show the user a warning. Class mapping/renaming: later (parked item 26).
 - Trimble announced "One-Click AI Indoor Classification" in Connect (Nov 2026): classes
   include floors, walls, pipes, temporary structures. No accuracy data published.
 - TBC's indoor classifier has Floor, Grated floor, Wall (vertical only), Ceiling, and no
