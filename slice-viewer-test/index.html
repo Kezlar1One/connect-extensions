@@ -33,6 +33,10 @@
     .help-wrap:hover .help-tip, .help-title:focus-within + .help-tip, .help-title:focus + .help-tip { display: block; }
     [hidden] { display: none !important; }
     .tbc { position: relative; }
+    .choice { gap: 0; margin-top: 8px; }
+    .choice button { border-radius: 0; }
+    .choice button:first-child { border-radius: 4px 0 0 4px; }
+    .choice button:last-child { border-radius: 0 4px 4px 0; border-left: 2px solid #fff; }
     .logbox > summary { cursor: pointer; }
     .logbox > summary h2 { display: inline; }
     .help-sum { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; margin-top: 6px; }
@@ -127,9 +131,9 @@
       <span><i style="background:#ebbe00"></i>Doorway</span>
       <span><i style="background:#d62728"></i>Assumed Unwanted</span>
     </div>
-    <div id="choice" class="row" hidden>
+    <div id="choice" class="row choice" hidden>
       <button id="btn-accept" type="button">Accept</button>
-      <button id="btn-review" type="button" class="secondary">Review + Edit</button>
+      <button id="btn-review" type="button">Review + Edit</button>
     </div>
 
     <section id="review" hidden>
