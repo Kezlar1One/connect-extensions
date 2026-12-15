@@ -264,6 +264,9 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
 27. **Line draw height** (2026-12-16) – the "Draw lines … below box top" control is hidden;
    lines draw 1 mm below the clip box top. Find a default that always shows the lines above the
    points (user: "figure out default setting that always works").
+28. **Tool name vs doorways** (2026-12-16) – REMIND the user: no doorway training done yet, so
+   the tool is really wall extraction. Raise renaming it (now "Floorplan Extraction") to reflect
+   walls, until doorway work is done.
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
