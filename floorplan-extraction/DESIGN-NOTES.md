@@ -114,6 +114,18 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
   goes live after the user's review.** Built extras: proposed lines never cross a fitted/assumed
   line (checked again at the end); fix 14 drops all proposals leaving a check piece, incl. ones
   along it; fix 15 partner search starts just above stack tol; fix 16 opening 0.60–1.20 m.
+  **Round after v5 (live test, user 2026-12-16, "silly little lines in middle of room"):**
+  18. Free-standing groups, not just single faces: a free-standing object in a room came out as
+     fitted + two long assumed + a possible-wall line running past it + an unwanted piece. Fix 13
+     misses it because the pieces touch each other (assumed lines count as joined). Rule: find
+     connected groups (fitted/assumed/objects) that touch nothing outside the group, with scan
+     on all sides (inside a room). Keep only if it has a proper wall pair (two faces 70–400 mm
+     apart, empty between); otherwise drop the group (top-only or filled) or mark it Assumed
+     Unwanted, and remove its assumed/possible lines.
+  19. "Wall behind object/furniture" lines need a wall to continue: only draw the assumed or
+     possible line behind an object when a fitted wall continues past the object on at least one
+     side, on the same line. Mid-room there is none, so no line.
+  Needs the slice to check: ask the user for "Download point cloud slice .LAS" of that spot.
   **Layers (user, 2026-12-16):** FP-FITTED-WALL "Fitted Wall" (green), FP-ASSUMED-WALL "Assumed
   Wall" (cyan), FP-POSSIBLE-WALL "Possible Wall" (magenta), FP-DOORWAY "Doorway" (yellow),
   FP-ASSUMED-UNWANTED "Assumed Unwanted" (red) = check pieces + wall-hung objects merged.
