@@ -1,0 +1,9 @@
+{
+  "name": "rm5",
+  "added": "2026-12-15",
+  "slice": "slice.las",
+  "manual": "manual.dxf",
+  "description": "Single room, about 3.0 x 3.55 m. Slice Z 1.07-1.22 m, 281,250 points, unclassified.",
+  "manual_style": "One closed polygon of straight lines, corners not forced to 90 degrees.",
+  "expect": {"walls": "straight", "angles": "exact"}
+}

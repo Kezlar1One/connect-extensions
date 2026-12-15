@@ -28,6 +28,16 @@ Status: concept only, no prototype yet. Last updated 2026-12-11.
 2. Then decide **scope for user review**: whether and how users confirm or edit proposed /
    uncertain sections (ties to parked item 2).
 
+## BENCHMARK SET (started 2026-12-15)
+`benchmark/`: LAS slice + manual DXF pairs, scored by `benchmark/bench.py` (Python and browser
+versions, all wall/angle modes). Re-run after every wall-logic change; results in
+`benchmark/results/`.
+- **rm5** (single room, closed polygon, straight lines, not forced 90°): straight/exact gives
+  96.1% recall of all manual length (99.8% where the scan has points), 100% precision, median
+  offset 3 mm (p90 5 mm), corners within 6 mm, edge angles within 0.16°. Python and browser
+  identical. The only miss is a 0.56 m stretch of the top wall with no scan points at all,
+  which the tool proposes rather than draws. All four modes score the same on this room.
+
 ## PARKED / TO REVISIT (single list – details further down)
 1. **Classification doesn't affect the extension yet.** Hiding classes in the 3D Viewer
    (e.g. only wall + doors) changes nothing: the extension streams the whole original

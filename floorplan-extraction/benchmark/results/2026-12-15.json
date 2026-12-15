@@ -1,0 +1,146 @@
+{
+ "date": "2026-12-15",
+ "tol_m": 0.025,
+ "pairs": {
+  "rm5": {
+   "expect": {
+    "walls": "straight",
+    "angles": "exact"
+   },
+   "results": {
+    "py:straight/best": {
+     "manual_length_m": 13.14,
+     "scan_supported_share": 0.963,
+     "recall_all": 0.961,
+     "recall_supported": 0.998,
+     "recall_with_prop": 1.0,
+     "precision": 1.0,
+     "offset_mm": {
+      "median": 3.0,
+      "p90": 4.7
+     },
+     "corner_mm": {
+      "median": 3.7,
+      "max": 5.6
+     },
+     "angle_diff_deg": {
+      "median": 0.05,
+      "max": 0.15
+     },
+     "auto_lines": 13,
+     "review_items": 1
+    },
+    "js:straight/best": {
+     "manual_length_m": 13.14,
+     "scan_supported_share": 0.963,
+     "recall_all": 0.961,
+     "recall_supported": 0.998,
+     "recall_with_prop": 1.0,
+     "precision": 1.0,
+     "offset_mm": {
+      "median": 3.0,
+      "p90": 4.7
+     },
+     "corner_mm": {
+      "median": 3.7,
+      "max": 5.6
+     },
+     "angle_diff_deg": {
+      "median": 0.05,
+      "max": 0.15
+     },
+     "auto_lines": 13,
+     "review_items": 1
+    },
+    "py:straight/exact": {
+     "manual_length_m": 13.14,
+     "scan_supported_share": 0.963,
+     "recall_all": 0.961,
+     "recall_supported": 0.998,
+     "recall_with_prop": 1.0,
+     "precision": 1.0,
+     "offset_mm": {
+      "median": 3.2,
+      "p90": 4.8
+     },
+     "corner_mm": {
+      "median": 3.5,
+      "max": 6.2
+     },
+     "angle_diff_deg": {
+      "median": 0.04,
+      "max": 0.16
+     },
+     "auto_lines": 13,
+     "review_items": 1
+    },
+    "js:straight/exact": {
+     "manual_length_m": 13.14,
+     "scan_supported_share": 0.963,
+     "recall_all": 0.961,
+     "recall_supported": 0.998,
+     "recall_with_prop": 1.0,
+     "precision": 1.0,
+     "offset_mm": {
+      "median": 3.2,
+      "p90": 4.8
+     },
+     "corner_mm": {
+      "median": 3.5,
+      "max": 6.2
+     },
+     "angle_diff_deg": {
+      "median": 0.04,
+      "max": 0.16
+     },
+     "auto_lines": 13,
+     "review_items": 1
+    },
+    "py:realistic/best": {
+     "manual_length_m": 13.14,
+     "scan_supported_share": 0.963,
+     "recall_all": 0.961,
+     "recall_supported": 0.998,
+     "recall_with_prop": 1.0,
+     "precision": 1.0,
+     "offset_mm": {
+      "median": 3.2,
+      "p90": 4.7
+     },
+     "corner_mm": {
+      "median": 3.5,
+      "max": 5.5
+     },
+     "angle_diff_deg": {
+      "median": 0.04,
+      "max": 0.14
+     },
+     "auto_lines": 13,
+     "review_items": 1
+    },
+    "py:realistic/exact": {
+     "manual_length_m": 13.14,
+     "scan_supported_share": 0.963,
+     "recall_all": 0.961,
+     "recall_supported": 0.998,
+     "recall_with_prop": 1.0,
+     "precision": 1.0,
+     "offset_mm": {
+      "median": 3.2,
+      "p90": 4.7
+     },
+     "corner_mm": {
+      "median": 3.5,
+      "max": 5.5
+     },
+     "angle_diff_deg": {
+      "median": 0.04,
+      "max": 0.14
+     },
+     "auto_lines": 13,
+     "review_items": 1
+    }
+   }
+  }
+ }
+}
