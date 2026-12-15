@@ -73,8 +73,8 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
   Fixes 3–10 built in the browser engine and run as v3 (2026-12-15); user eyeballing v3.
   **Next round (collected after v3, no re-run until the user says go):**
   11. Proposed lines are solid, not dashed (user: the dashes leave small gaps and don't
-     look consistent). Tell them apart by layer and colour only. Doorway gaps are dashed
-     the same way: ask the user before changing those too.
+     look consistent). Tell them apart by layer and colour only. User confirmed: all
+     layers solid for now, doorway gaps included.
   Score with the browser engine (fast); Python only for unported features.
 - **Thresholds (user, 2026-12-15):** the user relies on Claude to pick measurement limits
   (e.g. the 30 mm) and is not cross-checking them. When building: derive each from the data
