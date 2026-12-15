@@ -1,0 +1,78 @@
+{
+ "date": "2026-12-15",
+ "tol_m": 0.025,
+ "pairs": {
+  "35al": {
+   "expect": {
+    "walls": "straight",
+    "angles": "exact"
+   },
+   "results": {
+    "js:straight/exact": {
+     "manual_length_m": 144.84,
+     "scan_supported_share": 0.797,
+     "recall_all": 0.715,
+     "recall_supported": 0.88,
+     "recall_with_prop": 0.778,
+     "precision": 0.708,
+     "offset_mm": {
+      "median": 3.6,
+      "p90": 6.3
+     },
+     "corner_mm": {
+      "median": 53.9,
+      "max": 1371.8
+     },
+     "angle_diff_deg": {
+      "median": 0.05,
+      "max": 2.51
+     },
+     "auto_lines": 150,
+     "review_items": 70,
+     "report": {
+      "main_direction_deg": -0.115,
+      "short_pieces_dropped": 77,
+      "wall_hung_objects": 18,
+      "duplicate_faces_dropped": 9,
+      "gaps_assumed": 59,
+      "offgrid_walls": 5,
+      "corners_assumed": 78,
+      "steps_assumed": 0,
+      "steps_proposed": 3,
+      "walls_behind_furniture_proposed": 2,
+      "walls": 121,
+      "segments_fitted": 212,
+      "walls_isolated_to_check": 7,
+      "assumed_length_m": 18.14,
+      "proposals_to_review": 75,
+      "doorway_gaps": 4,
+      "points_in": 9609999,
+      "points_downsampled": 81001,
+      "cleanup": {
+       "stack_tol_mm": 22.7,
+       "face_dev95_mm": 15.1,
+       "top_only_dropped": 44,
+       "top_only_flagged": 21,
+       "lone_faces_flagged": 2,
+       "object_tops_dropped": 0,
+       "thin_pairs_dropped": 0,
+       "stacked_trimmed": 149,
+       "proposals_tiny_to_assumed": 8,
+       "proposals_open_floor_dropped": 4,
+       "small_projections_flattened": 5,
+       "pieces_merged": 105,
+       "off_angle_flagged": 3,
+       "off_angle_proposals_dropped": 2,
+       "proposals_off_check_dropped": 11,
+       "proposals_crossing_walls_dropped": 2,
+       "openings_both_faces": 1,
+       "any_angle_corners_assumed": 0,
+       "any_angle_corners_proposed": 1,
+       "loose_pieces_dropped": 19
+      }
+     }
+    }
+   }
+  }
+ }
+}

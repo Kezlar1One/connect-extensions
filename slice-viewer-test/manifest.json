@@ -1,8 +1,10 @@
 {
   "icon": "https://kezlar1one.github.io/connect-extensions/slice-viewer-test/icon.svg",
-  "title": "Slice viewer test",
+  "title": "Floorplan Extraction",
   "url": "https://kezlar1one.github.io/connect-extensions/slice-viewer-test/index.html",
-  "description": "Test: read the cutting box and picked points from the 3D Viewer, and draw extracted linework over the scan.",
-  "extensionType": ["3dviewer"],
+  "description": "Alpha: extract floor plan linework from a point cloud slice in the 3D Viewer (clip box), review it, and export DXF or TBC feature-code points.",
+  "extensionType": [
+    "3dviewer"
+  ],
   "enabled": true
 }

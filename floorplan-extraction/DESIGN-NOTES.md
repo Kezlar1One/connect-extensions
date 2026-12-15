@@ -110,6 +110,10 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
         (a wall cut by the slice shows two faces with an empty middle): drop it as an object.
      Works with fix 12 (a top-only face is usually also a lone face). Slice height choice
      makes this worse, and real users will hit it.
+  **Fixes 14–16 built, run as v5 on 35al only (2026-12-16), on branch `claude/fixes-14-17`;
+  goes live after the user's review.** Built extras: proposed lines never cross a fitted/assumed
+  line (checked again at the end); fix 14 drops all proposals leaving a check piece, incl. ones
+  along it; fix 15 partner search starts just above stack tol; fix 16 opening 0.60–1.20 m.
   **Round after v4 (35al centre, user 2026-12-15; next build runs on 35al only):**
   14. Check pieces don't sprout proposals: drop proposed/doorway lines leaving a check
      (isolated) piece, unless they lie along it (fix 13 did this for lone faces only). 35al:

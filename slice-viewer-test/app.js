@@ -509,7 +509,7 @@ try { const T = window.TrimbleConnectWorkspace && TrimbleConnectWorkspace.TOOLS;
 window.addEventListener("unhandledrejection", (e) => log(`ERROR ${e.reason && e.reason.message || e.reason}`));
 // show which build is loaded, so it's clear when a GitHub update has arrived
 (() => { const sc = [...document.scripts].find((x) => /app\.js\?v=/.test(x.src)); const m = sc && sc.src.match(/v=(\d+)/);
-  if (m && $("build")) $("build").textContent = `build ${m[1].replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, "$3/$2 $4:$5")}`; })();
+  if (m && $("build")) $("build").textContent = `Alpha build ${m[1].replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, "$3/$2 $4:$5")}`; })();
 $("btn-rerun").addEventListener("click", async () => {
   if (!lastCut || !lastDraw) return;
   const btn = $("btn-rerun"), bar = $("rv-progress");
@@ -884,7 +884,7 @@ function writeLas(xy, z) {
   const buf = new ArrayBuffer(hdr + n * rec), dv = new DataView(buf), u8 = new Uint8Array(buf);
   "LASF".split("").forEach((ch, k) => u8[k] = ch.charCodeAt(0));
   dv.setUint8(24, 1); dv.setUint8(25, 2);
-  const sw = "Slice viewer test"; for (let k = 0; k < sw.length; k++) u8[58 + k] = sw.charCodeAt(k);
+  const sw = "Floorplan Extraction"; for (let k = 0; k < sw.length; k++) u8[58 + k] = sw.charCodeAt(k);
   dv.setUint16(94, hdr, true); dv.setUint32(96, hdr, true); dv.setUint32(100, 0, true);
   dv.setUint8(104, 0); dv.setUint16(105, rec, true); dv.setUint32(107, n, true); dv.setUint32(111, n, true);
   const sc = 0.0001, ox = Math.floor(minX), oy = Math.floor(minY), oz = Math.floor(minZ);

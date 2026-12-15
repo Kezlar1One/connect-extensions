@@ -348,7 +348,7 @@
     // with free ends, not part of a longer wall run, with scan on both sides (so not the
     // outline) needs a partner face; with one, points filling the band between them mean we
     // see the top of a solid object (bench), not a wall.
-    rep.lone_faces_flagged = 0; rep.object_tops_dropped = 0;
+    rep.lone_faces_flagged = 0; rep.object_tops_dropped = 0; rep.thin_pairs_dropped = 0;
     {
       const solid = (o) => o.kind === "fitted" || o.kind === "assumed" || o.kind === "isolated" || o.kind === "object";
       const faceLike = (o) => o.kind === "fitted" || o.kind === "isolated" || o.kind === "object";
@@ -371,12 +371,14 @@
         for (const q of all) {
           if (q === o || !faceLike(q) || angDiff(dir(q), dir(o)) > T.parallel_deg) continue;
           const r = onLine(o, q), ov = Math.min(r.t1, len(o)) - Math.max(r.t0, 0);
-          if (r.off < T.partner_min || r.off > T.partner_max || ov < 0.5 * len(o)) continue;
+          if (r.off <= T.stack_tol || r.off > T.partner_max || ov < 0.5 * len(o)) continue;
           if (r.off < best) { best = r.off; partner = { q, r }; }
         }
         if (!partner) { lone.push(o); continue; }
         // band between the faces: share of cells holding points along the middle line
         const { q, r } = partner;
+        // (15) faces closer than the thinnest real partition: an object (cabinet side, panel)
+        if (r.off < T.thin_pair_max) { gone.add(o); gone.add(q); rep.thin_pairs_dropped++; continue; }
         if (r.off >= 0.08 && bandFill(o, q) >= T.fill_min) { gone.add(o); gone.add(q); rep.object_tops_dropped++; }
       }
       for (const o of lone) {
@@ -501,6 +503,54 @@
     if (dirs.length) all = all.filter((o) => !(o.kind === "proposed" && offBy(o) > T.off_angle_deg));
     rep.off_angle_proposals_dropped = nPropBefore - all.length;
 
+    let crosses = null;
+    // (14) check pieces are uncertain: no proposed lines leave them, not even extensions or
+    // gaps along them. And a proposed line never crosses a wall line.
+    {
+      const checks = all.filter((o) => o.kind === "isolated");
+      const n0 = all.length;
+      all = all.filter((p) => !((p.kind === "proposed" || p.kind === "doorway") && checks.some((o) =>
+        ptSeg(p.p0, o) < T.connect_tol || ptSeg(p.p1, o) < T.connect_tol)));
+      rep.proposals_off_check_dropped = n0 - all.length;
+      crosses = (p, w) => {
+        const d = sub(p.p1, p.p0), e = sub(w.p1, w.p0), den = d[0] * e[1] - d[1] * e[0];
+        if (Math.abs(den) < 1e-9) return false;
+        const f = sub(w.p0, p.p0), t = (f[0] * e[1] - f[1] * e[0]) / den, u = (f[0] * d[1] - f[1] * d[0]) / den;
+        const Lp = len(p), Lw = len(w), m = T.connect_tol;
+        return t * Lp > m && t * Lp < Lp - m && u * Lw > 0.005 && u * Lw < Lw - 0.005;
+      };
+      const n1 = all.length;
+      const wallsNow = all.filter((o) => o.kind === "fitted" || o.kind === "assumed");
+      all = all.filter((p) => !(p.kind === "proposed" && wallsNow.some((w) => crosses(p, w))));
+      rep.proposals_crossing_walls_dropped = n1 - all.length;
+    }
+
+    // (16) an opening: both faces of a wall have a gap at the same place → doorway gap there,
+    // not proposed lines closing it
+    {
+      let nOpen = 0;
+      const gaps = all.filter((o) => o.kind === "proposed");
+      const done = new Set();
+      const pieceAlong = (o, a, b, kind, note) => (b - a > T.min_piece ? Object.assign({}, o, { p0: at(o, a), p1: at(o, b), kind, note }) : null);
+      for (const p of gaps) for (const q of gaps) {
+        if (p === q || done.has(p) || done.has(q) || angDiff(dir(p), dir(q)) > T.parallel_deg) continue;
+        const r = onLine(p, q);
+        if (r.off <= T.stack_tol || r.off > T.partner_max) continue;
+        const a = Math.max(0, r.t0), b = Math.min(len(p), r.t1);
+        if (b - a < T.opening_min || b - a > T.opening_max) continue;
+        // both must sit on wall lines (gaps in faces, not loose proposals)
+        const onWall = (g) => all.some((w) => w.kind === "fitted" && angDiff(dir(w), dir(g)) <= T.parallel_deg && onLine(w, g).off <= T.stack_tol);
+        if (!onWall(p) || !onWall(q)) continue;
+        for (const [g, ga, gb] of [[p, a, b], [q, ...(() => { const rq = onLine(q, p); return [Math.max(0, rq.t0), Math.min(len(q), rq.t1)]; })()]]) {
+          const parts = [pieceAlong(g, 0, ga, "proposed", g.note), pieceAlong(g, ga, gb, "doorway", "opening: gap in both faces"), pieceAlong(g, gb, len(g), "proposed", g.note)].filter(Boolean);
+          all = all.filter((o) => o !== g).concat(parts);
+          done.add(g);
+        }
+        nOpen++;
+      }
+      rep.openings_both_faces = nOpen;
+    }
+
     // (8) corners at any angle: close free ends of non-parallel lines at their intersection
     const lineLike = (o) => isWall(o) || o.kind === "proposed" || o.kind === "doorway";
     const isFree = (o, end) => { const p = o[end];
@@ -561,6 +611,13 @@
     rep.loose_pieces_dropped = drop.size;
     all = all.filter((o) => !drop.has(o));
 
+    // final: a proposed line never crosses a wall line (again, after corner closure and merging)
+    {
+      const n1 = all.length;
+      const wallsNow = all.filter((o) => o.kind === "fitted" || o.kind === "assumed");
+      all = all.filter((p) => !(p.kind === "proposed" && wallsNow.some((w) => crosses(p, w))));
+      rep.proposals_crossing_walls_dropped += n1 - all.length;
+    }
     // final: drop crumbs
     all = all.filter((o) => len(o) >= T.min_piece || o.kind === "assumed");
     return { segs: all.filter((o) => RANK[o.kind] !== 4), proposals: all.filter((o) => RANK[o.kind] === 4), report: rep };
@@ -1197,7 +1254,9 @@
         height_bands: 8, height_cover_min: 0.30,                    // clutter tops (sill, desk, blind, bench) fill 1–2/8 bands; walls 8/8, walls behind furniture 3–4/8 (35al). GUESS between
         face_tol: 0.015,                                            // raw points within this of a line count as its face (≈ 2× face dev95)
         top_behind_max: 0.80,                                       // GUESS: full-height wall behind a top-only face (35al desk edge 0.75 m)
-        partner_min: 0.05, partner_max: 0.40,                       // GUESS: normal wall thickness range (two faces of one wall)
+        partner_max: 0.40,                                          // GUESS: thickest normal wall (two faces of one wall); min = stack tol
+        thin_pair_max: 0.07,                                        // GUESS: thinnest real partition ~75 mm; closer free-standing pairs are objects
+        opening_min: 0.60, opening_max: 1.20,                       // GUESS: door/opening widths incl. frames (gap in both faces)
         fill_min: 0.40,                                             // GUESS: share of the band between two faces holding points → object top
         run_reach: 3.0,                                             // GUESS: collinear wall piece within this = same wall run (scan gap)
         side_min: 0.40, side_max: 3.0,                              // GUESS: band either side checked for scan (inside vs outline)
