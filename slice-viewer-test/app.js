@@ -517,7 +517,12 @@ function renderReview(note) {
     li.append(el("span", null, `${k + 1}. Not a wall · ${describe(c.segs)}`), btn("Undo", "secondary", () => undoChange(c)));
     list.append(li);
   });
-  $("btn-rerun").disabled = !lastCut || !review.changes.length;
+  // step 4 buttons: no changes since the last run → Accept changes (blue), Re-run (white);
+  // changes waiting → Re-run (blue) and Accept changes hidden until re-run
+  const pending = review.changes.filter((c) => c.fresh !== false).length;
+  $("btn-rerun").disabled = !lastCut || !pending;
+  $("btn-rerun").classList.toggle("secondary", !pending);
+  $("btn-accept-changes").hidden = pending > 0;
   $("btn-dxf").disabled = !lastDraw || !shown.length;
   $("btn-save-tc").disabled = !lastDraw || !shown.length;
   if (typeof updateCsvButton === "function") updateCsvButton();
