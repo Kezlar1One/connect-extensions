@@ -28,3 +28,4 @@ Re-run after every change to the wall logic and compare with the last file in `r
 |---|---|---|---|
 | rm5 | 2026-12-15 | Single room ~3.0 × 3.55 m, Z 1.07–1.22 m, 281k pts | Closed polygon, straight lines, corners not forced to 90° |
 | 35al | 2026-12-15 | Multi-room ~15 × 26 m, off-grid walls, Z 0.47–0.91 m (thick), 9.6 M pts | Closed room polygons, not forced 90°, doorways not shown, only some rooms drawn |
+| 35al-sl2 | 2026-12-15 | 35al north wing ~5.4 × 17.8 m, mirrored walls, Z 0.59–0.77 m, 3.5 M pts (slice in project files) | Partial: only lines the user was confident of; precision not meaningful |

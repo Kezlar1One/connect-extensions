@@ -1,0 +1,10 @@
+{
+  "name": "35al-sl2",
+  "added": "2026-12-15",
+  "slice": "slice.las",
+  "slice_external": "/mnt/project-files/benchmark/35al-sl2/slice.las",
+  "manual": "manual.dxf",
+  "description": "Second slice of the 35al building, north wing (about 5.4 x 17.8 m), Z 0.59-0.77, 3.5 M points. Has mirrored walls (reflections appear as ghost walls behind the mirror). Slice elevation not ideal.",
+  "manual_style": "Partial: only the lines the user was confident of. Recall only counts where the manual has lines; precision is not meaningful.",
+  "expect": {"walls": "straight", "angles": "exact"}
+}
