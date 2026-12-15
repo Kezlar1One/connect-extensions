@@ -156,18 +156,23 @@ def main():
     ap.add_argument("--tol", type=float, default=0.025)
     ap.add_argument("--support", type=float, default=0.03)
     ap.add_argument("--no-js", action="store_true")
+    ap.add_argument("--modes", default="all", help="e.g. straight/exact,straight/best (default: all)")
     ap.add_argument("--save", action="store_true", help="write results/<date>.json")
     a = ap.parse_args()
     dirs = [Path(p) for p in a.pairs] or sorted(p.parent for p in HERE.glob("*/pair.json"))
     out = {"date": dt.date.today().isoformat(), "tol_m": a.tol, "pairs": {}}
     for d in dirs:
         meta = json.loads((d / "pair.json").read_text())
-        f = laspy.read(d / meta.get("slice", "slice.las"))
+        sp = d / meta.get("slice", "slice.las")
+        if not sp.exists() and meta.get("slice_external"):
+            sp = Path(meta["slice_external"])  # large slices live outside git
+        f = laspy.read(sp)
         P = np.c_[f.x, f.y]
         scan = cKDTree(P)
         man = read_manual(d / meta.get("manual", "manual.dxf"))
         res = {}
-        for walls, angles in MODES:
+        modes = MODES if a.modes == "all" else [tuple(m.split("/")) for m in a.modes.split(",")]
+        for walls, angles in modes:
             for eng, fn in (("py", run_python), ("js", None if a.no_js else run_js)):
                 if fn is None:
                     continue

@@ -37,6 +37,18 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
   offset 3 mm (p90 5 mm), corners within 6 mm, edge angles within 0.16°. Python and browser
   identical. The only miss is a 0.56 m stretch of the top wall with no scan points at all,
   which the tool proposes rather than draws. All four modes score the same on this room.
+- **35al** (multi-room 15 × 26 m, 13° wing, 0.43 m thick slice; closed room polygons, doorways
+  not shown). First score (straight/exact): recall 56.0% (70% where scanned), precision 49%.
+  Causes: main direction came out 2.2° off grid (average pulled by the 13° wing and clutter),
+  so square walls were fitted skew and split into stacked pieces; long faces split into
+  short pieces were set aside as wall-hung objects with a "wall behind" drawn in a recess.
+  **Fix 1** (object rule compares scanned length of both face lines): 56.0 → 56.5%.
+  **Fix 2** (main direction = strongest histogram peak, refined ±3°): recall 72.3% (89.0%
+  where scanned), precision 57.4%, offset p90 13.8 → 6.2 mm, review items 171 → 124.
+  rm5 unchanged; slice1 recall (scanned) 88.0 → 89.7%.
+- **slice1** added as a pair (original Slice.las + manuallinework.dxf).
+- **Rule (user, 2026-12-15):** don't re-run the benchmark after a change without asking;
+  collect fixes and get a go first. Version output images (no overwriting).
 
 ## PARKED / TO REVISIT (single list – details further down)
 1. **Classification doesn't affect the extension yet.** Hiding classes in the 3D Viewer

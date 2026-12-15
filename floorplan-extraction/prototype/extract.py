@@ -148,9 +148,20 @@ def local_directions(P, radius):
 
 def dominant_direction(ang, lin, lin_min):
     m = (lin >= lin_min) & ~np.isnan(ang)
-    a4 = 4 * ang[m]
+    a4 = np.mod(4 * ang[m], 2 * np.pi)
     w = lin[m]
-    return math.atan2((w * np.sin(a4)).sum(), (w * np.cos(a4)).sum()) / 4
+    # the main direction is the strongest peak of the direction histogram (mod 90°), not the
+    # average: walls at another angle (e.g. a wing at 13°) and clutter would pull an average
+    # off the building's grid, and then every square wall is fitted 1-2° skew.
+    nb = 360  # 0.25° bins in the 90° period
+    h, _ = np.histogram(a4, bins=nb, range=(0, 2 * np.pi), weights=w)
+    k = np.ones(9)  # ±1° smoothing
+    hs = np.convolve(np.r_[h[-4:], h, h[:4]], k, mode="valid")
+    peak = (np.argmax(hs) + 0.5) * 2 * np.pi / nb
+    d = np.angle(np.exp(1j * (a4 - peak)))
+    near = np.abs(d) <= 4 * math.radians(3)  # refine with the votes within ±3° of the peak
+    ref = peak + math.atan2((w[near] * np.sin(d[near])).sum(), (w[near] * np.cos(d[near])).sum())
+    return math.atan2(math.sin(ref), math.cos(ref)) / 4
 
 
 def line_intersection(a0, a1, b0, b1):
@@ -475,6 +486,19 @@ def extract(P, prm: Params, hints=None):
     # on the room side and facing the same room, overlapping it or continuing end to end.
     # The back face is the wall; it continues behind the object (marked assumed).
     objects = []
+    # face lines as scanned, before any object removal: (family, offset, pieces)
+    face_snapshot = [(w.family, float(np.median(w.geom_o)), list(w.pieces)) for w in walls]
+
+    def line_support(family, o, t0, t1, tol):
+        """Scanned length on the face line at offset o (±tol) within [t0, t1]."""
+        tot = 0.0
+        for fam, of, pcs in face_snapshot:
+            if fam != family or abs(of - o) > tol:
+                continue
+            for a_, b_, _ in pcs:
+                tot += max(0.0, min(b_, t1) - max(a_, t0))
+        return tot
+
     changed = True
     while changed:
         changed = False
@@ -519,6 +543,18 @@ def extract(P, prm: Params, hints=None):
                     keep_obj, rest = pcs[k:], pcs[:k]
                 t0, t1 = float(keep_obj[0][0]), float(keep_obj[-1][1])
                 if t1 - t0 > prm.object_max_len:
+                    continue
+                # context: which face is the wall? Compare how much of each face line was
+                # scanned along the stretch they share (plus the object's own reach). A face
+                # split into short pieces is still a wall if, together, it is the better-scanned
+                # line; the deeper line is then a recess/window reveal, not the wall.
+                bp = [q for q in b.pieces]
+                w0 = min(min(q[0] for q in bp), t0) - prm.assume_gap
+                w1 = max(max(q[1] for q in bp), t1) + prm.assume_gap
+                of_line = float(np.median(f.geom_o))
+                sup_f = line_support(f.family, of_line, w0, w1, prm.object_min_off)
+                sup_b = line_support(b.family, float(np.median(b.geom_o)), w0, w1, prm.object_min_off)
+                if sup_f >= sup_b:
                     continue
                 # a wall-hung object doesn't run into a crossing wall (that would be a wall piece)
                 of_ = float(np.median(f.geom_o))

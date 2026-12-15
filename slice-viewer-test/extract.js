@@ -175,14 +175,33 @@
     return { ang, lin };
   }
 
+  // Main direction = strongest peak of the direction histogram (mod 90°), refined by the votes
+  // within ±3° of it. An average would be pulled off the grid by walls at another angle.
   function dominantDirection(ang, lin, linMin) {
-    let s = 0, c = 0;
+    const TWO_PI = 2 * Math.PI, nb = 360;
+    const h = new Float64Array(nb);
+    const A = [], W = [];
     for (let i = 0; i < ang.length; i++) {
       if (!(lin[i] >= linMin) || Number.isNaN(ang[i])) continue;
-      s += lin[i] * Math.sin(4 * ang[i]);
-      c += lin[i] * Math.cos(4 * ang[i]);
+      let a4 = (4 * ang[i]) % TWO_PI; if (a4 < 0) a4 += TWO_PI;
+      A.push(a4); W.push(lin[i]);
+      let b = Math.floor(a4 / TWO_PI * nb); if (b >= nb) b = nb - 1;
+      h[b] += lin[i];
     }
-    return Math.atan2(s, c) / 4;
+    let best = -1, bi = 0;
+    for (let i = 0; i < nb; i++) {
+      let v = 0;
+      for (let k = -4; k <= 4; k++) v += h[(i + k + nb) % nb];
+      if (v > best) { best = v; bi = i; }
+    }
+    const peak = (bi + 0.5) * TWO_PI / nb, lim = 4 * 3 * Math.PI / 180;
+    let s = 0, c = 0;
+    for (let i = 0; i < A.length; i++) {
+      const d = Math.atan2(Math.sin(A[i] - peak), Math.cos(A[i] - peak));
+      if (Math.abs(d) <= lim) { s += W[i] * Math.sin(d); c += W[i] * Math.cos(d); }
+    }
+    const ref = peak + Math.atan2(s, c);
+    return Math.atan2(Math.sin(ref), Math.cos(ref)) / 4;
   }
 
   // ------------------------------------------------------------ main

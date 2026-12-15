@@ -1,0 +1,9 @@
+{
+  "name": "slice1",
+  "added": "2026-12-15 (first used 2026-12-08)",
+  "slice": "slice.las",
+  "manual": "manual.dxf",
+  "description": "The original test slice: building ~18 x 11 m, Z 0.50-0.60 m, 546k points. Manual lines were drawn from a different cut (Z 0.67 m, 60 mm), so expect a few honest differences.",
+  "manual_style": "Room outlines (inner faces) as polylines, hand-clicked, closes doorways, includes some inferred faces with no scan support.",
+  "expect": {"walls": "straight", "angles": "best"}
+}

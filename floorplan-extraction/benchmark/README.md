@@ -8,6 +8,10 @@ Each folder is one pair used to score the wall extraction:
 - `pair.json`: name, date, short description, the drawing style of the manual lines, and the
   mode it should be compared with (`expect`)
 
+Slices over ~90 MB can't go in git: put them in the project files and set `slice_external`
+in `pair.json` (35al does this). Large pairs are slow in Python (35al ≈ 7.5 min per mode), so
+use `--modes straight/exact` for quick checks.
+
 Run all pairs (Python prototype + browser `extract.js` under Node):
 
 ```
@@ -23,3 +27,4 @@ Re-run after every change to the wall logic and compare with the last file in `r
 | Pair | Added | What it is | Manual style |
 |---|---|---|---|
 | rm5 | 2026-12-15 | Single room ~3.0 × 3.55 m, Z 1.07–1.22 m, 281k pts | Closed polygon, straight lines, corners not forced to 90° |
+| 35al | 2026-12-15 | Multi-room ~15 × 26 m, off-grid walls, Z 0.47–0.91 m (thick), 9.6 M pts | Closed room polygons, not forced 90°, doorways not shown, only some rooms drawn |

@@ -1,0 +1,10 @@
+{
+  "name": "35al",
+  "added": "2026-12-15",
+  "slice": "slice.las",
+  "slice_external": "/mnt/project-files/benchmark/35al/slice.las",
+  "manual": "manual.dxf",
+  "description": "Multi-room floor about 15 x 26 m, includes walls ~14 deg off grid. Slice Z 0.47-0.91 m (0.43 m thick, so lots of furniture), 9.6 M points, unclassified. Slice is 250 MB, too big for GitHub: kept in the project's files.",
+  "manual_style": "Closed room polygons of straight lines, corners not forced to 90 degrees. Doorways are not shown (the user may choose to show them in future pairs). Only some rooms are drawn.",
+  "expect": {"walls": "straight", "angles": "exact"}
+}
