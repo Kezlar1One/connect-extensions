@@ -49,6 +49,24 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
 - **slice1** added as a pair (original Slice.las + manuallinework.dxf).
 - **Rule (user, 2026-12-15):** don't re-run the benchmark after a change without asking;
   collect fixes and get a go first. Version output images (no overwriting).
+- **Pending fixes (collected 2026-12-15, waiting for the user's go; user still adding):**
+  3. No stacked lines: never two parallel lines within ~30 mm; keep best evidence
+     (fitted > wall object > assumed > check > proposed).
+  4. Proposals may not cross open floor (must follow walls/scan points).
+  5. No duplicate or tiny proposals (same corner proposed 3×; tiny proposed/check pieces
+     absorbed into their wall).
+  6. Off-angle stray fitted lines that disagree with neighbours: drop or flag.
+  7. Floor plan, not loose linework: drop short loose interior lines not connected to the
+     outline; keep lines loose only because of scan gaps, joined as assumed/proposed.
+  8. Close corners between walls at any angle (extend to intersection); rename angle modes
+     "As scanned (any angle)" / "Snap near-square (±2°)" / "Force 90°".
+  9. One line per wall run (absorb tiny assumed stubs into the fitted line; 118 of 181
+     assumed lines in 35al v2 are < 10 cm); short pieces only survive as real returns.
+  Score with the browser engine (fast); Python only for unported features.
+- **Thresholds (user, 2026-12-15):** the user relies on Claude to pick measurement limits
+  (e.g. the 30 mm) and is not cross-checking them. When building: derive each from the data
+  where possible (wall-face scatter, point spacing), and keep a table here of every
+  threshold with value, source/reason, and a flag where it is a guess.
 
 ## PARKED / TO REVISIT (single list – details further down)
 1. **Classification doesn't affect the extension yet.** Hiding classes in the 3D Viewer

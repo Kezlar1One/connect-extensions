@@ -24,6 +24,11 @@ extraction work. Read this first in every session.
   cutting/section box), and so on, even if the user uses other words in conversation.
 - **Panel text:** no small explanatory text under controls unless it's an error; put
   explanations behind a hover/? tooltip.
+- **Thresholds are yours to justify.** The user doesn't cross-check measurement limits. Derive
+  them from the data where possible (face scatter, point spacing) and list each one, with its
+  reason, in the design notes; flag guesses.
+- **Benchmark runs need a go.** Collect fixes, then ask before re-running the benchmark.
+  Version output files instead of overwriting.
 - **Faces only.** Digitise wall faces that are visible; no wall-thickness assumptions.
 
 ## Repo map
