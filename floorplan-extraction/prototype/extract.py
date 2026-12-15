@@ -1193,7 +1193,8 @@ def write_dxf(path, segs, proposals, z):
               "proposed": ("FP-POSSIBLE-WALL", 6, "CONTINUOUS"), "doorway": ("FP-DOORWAY", 2, "CONTINUOUS"),
               "isolated": ("FP-ASSUMED-UNWANTED", 1, "CONTINUOUS"), "object": ("FP-ASSUMED-UNWANTED", 1, "CONTINUOUS"),
               "hint": ("FP-USER-HINT", 5, "CONTINUOUS"), "window": ("FP-GLAZING", 140, "CONTINUOUS")}
-    for name, col, lt in dict((v[0], v) for v in layers.values()).values():
+    used = {layers[s.kind] for s in list(segs) + list(proposals)}   # only layers that hold lines
+    for name, col, lt in dict((v[0], v) for v in used).values():
         doc.layers.add(name, color=col, linetype=lt)
     msp = doc.modelspace()
     for s in list(segs) + list(proposals):

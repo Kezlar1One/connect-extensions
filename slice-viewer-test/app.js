@@ -717,7 +717,8 @@ function writeDxf(segs, z) {
   g(0, "LTYPE"); g(2, "CONTINUOUS"); g(70, 0); g(3, "Solid line"); g(72, 65); g(73, 0); g(40, "0.0");
   g(0, "LTYPE"); g(2, "DASHED"); g(70, 0); g(3, "Dashed __ __ __"); g(72, 65); g(73, 2); g(40, "0.15"); g(49, "0.1"); g(49, "-0.05");
   g(0, "ENDTAB");
-  const layers = [...new Map(Object.values(DXF_LAYERS).map((l) => [l[0], l])).values()];   // one entry per layer name
+  // only layers that hold lines (no empty hint/glazing layers), one entry per name
+  const layers = [...new Map(segs.map((sg) => DXF_LAYERS[sg.kind] || DXF_LAYERS.fitted).map((l) => [l[0], l])).values()];
   g(0, "TABLE"); g(2, "LAYER"); g(70, layers.length + 1);
   g(0, "LAYER"); g(2, "0"); g(70, 0); g(62, 7); g(6, "CONTINUOUS");
   for (const [name, col, lt] of layers) { g(0, "LAYER"); g(2, name); g(70, 0); g(62, col); g(6, lt); }
