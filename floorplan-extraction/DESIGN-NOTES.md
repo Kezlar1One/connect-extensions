@@ -110,6 +110,19 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
         (a wall cut by the slice shows two faces with an empty middle): drop it as an object.
      Works with fix 12 (a top-only face is usually also a lone face). Slice height choice
      makes this worse, and real users will hit it.
+  **Round after v4 (35al centre, user 2026-12-15; next build runs on 35al only):**
+  14. Check pieces don't sprout proposals: drop proposed/doorway lines leaving a check
+     (isolated) piece, unless they lie along it (fix 13 did this for lone faces only). 35al:
+     door leaf at x 3.92, top-only line at y −6.89, check piece inside the recess at y −6.08.
+  15. Thin free-standing pairs are objects: two faces under 70 mm apart (GUESS: thinnest real
+     partition ~75 mm) → drop with their connectors. The fill test can't resolve under 80 mm
+     on its 25 mm grid. 35al: 50 mm cabinet side at x 2.95–3.00 with proposals off both ends.
+  16. Matching gaps on both faces of a wall are an opening: mark as doorway gap (up to ~1.2 m,
+     GUESS) instead of proposing to close them. 35al: 1.0 m and 1.5 m proposals along both faces
+     of the x 2.25/2.35 wall where a door stands open (swing arc at y −7.4).
+  17. Furniture inside a recess (35al x 0.9–2.1, y −5.8…−6.4): slanted fronts 1–2° off grid,
+     stacked near-parallel lines and proposals across the recess. Fixes 14–15 remove part;
+     the rest is parked item 24 (full-height joinery).
   Score with the browser engine (fast); Python only for unported features.
 - **Thresholds (user, 2026-12-15):** the user relies on Claude to pick measurement limits
   (e.g. the 30 mm) and is not cross-checking them. When building: derive each from the data
