@@ -62,6 +62,11 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
      "As scanned (any angle)" / "Snap near-square (±2°)" / "Force 90°".
   9. One line per wall run (absorb tiny assumed stubs into the fitted line; 118 of 181
      assumed lines in 35al v2 are < 10 cm); short pieces only survive as real returns.
+  10. Flatten small projections (door sills, architraves/frames, jamb nibs, ~20 × 50 mm):
+     today nothing targets them; a face offset > step_tol (15 mm) becomes its own wall with
+     step returns, and the "touches a wall" loophole keeps the stubs. Rule: a bump whose
+     depth and width are both small (depth vs face scatter; width small relative to the
+     wall run – exact limits to derive and list) is absorbed into the wall line.
   Score with the browser engine (fast); Python only for unported features.
 - **Thresholds (user, 2026-12-15):** the user relies on Claude to pick measurement limits
   (e.g. the 30 mm) and is not cross-checking them. When building: derive each from the data
