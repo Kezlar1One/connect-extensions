@@ -114,6 +114,10 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
   goes live after the user's review.** Built extras: proposed lines never cross a fitted/assumed
   line (checked again at the end); fix 14 drops all proposals leaving a check piece, incl. ones
   along it; fix 15 partner search starts just above stack tol; fix 16 opening 0.60–1.20 m.
+  **Layers (user, 2026-12-16):** FP-FITTED-WALL "Fitted Wall" (green), FP-ASSUMED-WALL "Assumed
+  Wall" (cyan), FP-POSSIBLE-WALL "Possible Wall" (magenta), FP-DOORWAY "Doorway" (yellow),
+  FP-ASSUMED-UNWANTED "Assumed Unwanted" (red) = check pieces + wall-hung objects merged.
+  Glazing moved to ACI 140 so it doesn't share yellow with doorways. Engine kinds unchanged.
   **Round after v4 (35al centre, user 2026-12-15; next build runs on 35al only):**
   14. Check pieces don't sprout proposals: drop proposed/doorway lines leaving a check
      (isolated) piece, unless they lie along it (fix 13 did this for lone faces only). 35al:

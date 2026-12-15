@@ -200,10 +200,13 @@ function loadLazPerf() {
 }
 
 // ---------------------------------------------------------------- cut + extract + draw
+// Display groups (user, 2026-12-16): check pieces and wall-hung objects are one group, "Assumed Unwanted"
+const GROUP = (k) => (k === "isolated" || k === "object" ? "unwanted" : k);
+const UNWANTED_RGB = { r: 214, g: 39, b: 40, a: 255 };
 const COLOURS = {
   fitted: { r: 26, g: 160, b: 70, a: 255 }, assumed: { r: 0, g: 166, b: 214, a: 255 },
-  isolated: { r: 224, g: 123, b: 0, a: 255 }, object: { r: 140, g: 86, b: 75, a: 255 },
-  proposed: { r: 181, g: 23, b: 158, a: 255 }, doorway: { r: 214, g: 39, b: 40, a: 255 },
+  isolated: UNWANTED_RGB, object: UNWANTED_RGB, unwanted: UNWANTED_RGB,
+  proposed: { r: 181, g: 23, b: 158, a: 255 }, doorway: { r: 235, g: 190, b: 0, a: 255 },
 };
 
 async function clearLines() {
@@ -255,8 +258,8 @@ let shown = [];
 let focusLogged = false;
 let closedAt = 0;
 const RED = { r: 214, g: 39, b: 40, a: 255 }, GREY = { r: 107, g: 114, b: 128, a: 255 }, ORANGE = { r: 224, g: 123, b: 0, a: 255 };
-const KIND_LABEL = { fitted: "Wall face", assumed: "Assumed", proposed: "Proposal", doorway: "Doorway gap",
-  isolated: "Check (furniture?)", object: "Wall-hung object" };
+const KIND_LABEL = { fitted: "Fitted Wall", assumed: "Assumed Wall", proposed: "Possible Wall", doorway: "Doorway",
+  isolated: "Assumed Unwanted", object: "Assumed Unwanted", unwanted: "Assumed Unwanted" };
 const segLen = (s) => Math.hypot(s.p1[0] - s.p0[0], s.p1[1] - s.p0[1]);
 const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.02;
 const sameSeg = (a, b) => (near(a.p0, b.p0) && near(a.p1, b.p1)) || (near(a.p0, b.p1) && near(a.p1, b.p0));
@@ -637,7 +640,7 @@ $("btn-run").addEventListener("click", async () => {
       ["Points", `${nKept.toLocaleString()} in box (of ${cut.pointsRead.toLocaleString()} read)`],
       ["Time", `read ${((t1 - t0) / 1000).toFixed(1)} s, extract ${((t2 - t1) / 1000).toFixed(1)} s`],
       ["Walls", `${r.walls} faces, ${r.corners_assumed} corners + ${r.gaps_assumed} gaps assumed`],
-      ["To review", `${r.proposals_to_review} proposals, ${r.doorway_gaps} doorway gaps, ${r.walls_isolated_to_check} to check`],
+      ["To review", `${r.proposals_to_review} possible walls, ${r.doorway_gaps} doorways, ${r.walls_isolated_to_check} assumed unwanted`],
       ["Objects", `${r.wall_hung_objects} wall-hung, ${r.walls_behind_furniture_proposed} wall(s) behind furniture`],
     ]);
     $("result").hidden = false;
@@ -675,10 +678,11 @@ $("btn-clear").addEventListener("click", async () => {
 // Same layers as the Python prototype. Exports what is on screen now: the result minus lines
 // marked "Not a wall".
 const DXF_LAYERS = {
-  fitted: ["FP-FITTED", 3, "CONTINUOUS"], isolated: ["FP-CHECK", 30, "CONTINUOUS"],
-  assumed: ["FP-ASSUMED", 4, "CONTINUOUS"], proposed: ["FP-PROPOSED", 6, "CONTINUOUS"],
-  doorway: ["FP-DOORWAY-GAP", 1, "CONTINUOUS"], hint: ["FP-USER-HINT", 5, "CONTINUOUS"],
-  window: ["FP-GLAZING", 2, "CONTINUOUS"], object: ["FP-WALL-OBJECT", 8, "CONTINUOUS"],
+  fitted: ["FP-FITTED-WALL", 3, "CONTINUOUS"], assumed: ["FP-ASSUMED-WALL", 4, "CONTINUOUS"],
+  proposed: ["FP-POSSIBLE-WALL", 6, "CONTINUOUS"], doorway: ["FP-DOORWAY", 2, "CONTINUOUS"],
+  unwanted: ["FP-ASSUMED-UNWANTED", 1, "CONTINUOUS"], isolated: ["FP-ASSUMED-UNWANTED", 1, "CONTINUOUS"],
+  object: ["FP-ASSUMED-UNWANTED", 1, "CONTINUOUS"],
+  hint: ["FP-USER-HINT", 5, "CONTINUOUS"], window: ["FP-GLAZING", 140, "CONTINUOUS"],
 };
 function writeDxf(segs, z) {
   const out = [];
@@ -690,7 +694,7 @@ function writeDxf(segs, z) {
   g(0, "LTYPE"); g(2, "CONTINUOUS"); g(70, 0); g(3, "Solid line"); g(72, 65); g(73, 0); g(40, "0.0");
   g(0, "LTYPE"); g(2, "DASHED"); g(70, 0); g(3, "Dashed __ __ __"); g(72, 65); g(73, 2); g(40, "0.15"); g(49, "0.1"); g(49, "-0.05");
   g(0, "ENDTAB");
-  const layers = Object.values(DXF_LAYERS);
+  const layers = [...new Map(Object.values(DXF_LAYERS).map((l) => [l[0], l])).values()];   // one entry per layer name
   g(0, "TABLE"); g(2, "LAYER"); g(70, layers.length + 1);
   g(0, "LAYER"); g(2, "0"); g(70, 0); g(62, 7); g(6, "CONTINUOUS");
   for (const [name, col, lt] of layers) { g(0, "LAYER"); g(2, name); g(70, 0); g(62, col); g(6, lt); }
@@ -719,8 +723,8 @@ function sliceZ() {
 // The user loads their FXL; each of our line types maps to one of its line feature codes.
 // Export = points at every vertex as P,E,N,Z,Code (code + string number W1, W2…), for TBC's Process Feature Codes.
 const LINE_TYPES = [
-  ["fitted", "Wall face"], ["assumed", "Assumed (gap/corner)"], ["proposed", "Proposal"],
-  ["doorway", "Doorway gap"], ["isolated", "Check (furniture?)"], ["object", "Wall-hung object"],
+  ["fitted", "Fitted Wall"], ["assumed", "Assumed Wall"], ["proposed", "Possible Wall"],
+  ["doorway", "Doorway"], ["unwanted", "Assumed Unwanted"],
 ];
 let fxl = null;            // { name, features: [{ code, name, layer }] }
 let codeMap = {};          // kind -> FXL code ("" = not exported)
@@ -803,7 +807,7 @@ function chainByCode(segs) {
 }
 $("btn-csv").addEventListener("click", () => {
   if (!fxl || !lastDraw) return;
-  const segs = shown.map((x) => x.seg).filter((s) => codeMap[s.kind]).map((s) => ({ ...s, code: codeMap[s.kind] }));
+  const segs = shown.map((x) => x.seg).filter((s) => codeMap[GROUP(s.kind)]).map((s) => ({ ...s, code: codeMap[GROUP(s.kind)] }));
   const strings = chainByCode(segs);
   const z = sliceZ(), count = {}, rows = [];
   let id = 1;

@@ -1188,12 +1188,12 @@ def write_dxf(path, segs, proposals, z):
     import ezdxf
     doc = ezdxf.new("R2010", setup=True)
     doc.units = ezdxf.units.M
-    layers = {"fitted": ("FP-FITTED", 3, "CONTINUOUS"), "isolated": ("FP-CHECK", 30, "CONTINUOUS"),
-              "assumed": ("FP-ASSUMED", 4, "CONTINUOUS"), "proposed": ("FP-PROPOSED", 6, "CONTINUOUS"),
-              "doorway": ("FP-DOORWAY-GAP", 1, "CONTINUOUS"), "hint": ("FP-USER-HINT", 5, "CONTINUOUS"),
-              "window": ("FP-GLAZING", 2, "CONTINUOUS"),
-              "object": ("FP-WALL-OBJECT", 8, "CONTINUOUS")}
-    for name, col, lt in layers.values():
+    # same names/colours as the browser panel (user, 2026-12-16); check + wall-hung object = Assumed Unwanted
+    layers = {"fitted": ("FP-FITTED-WALL", 3, "CONTINUOUS"), "assumed": ("FP-ASSUMED-WALL", 4, "CONTINUOUS"),
+              "proposed": ("FP-POSSIBLE-WALL", 6, "CONTINUOUS"), "doorway": ("FP-DOORWAY", 2, "CONTINUOUS"),
+              "isolated": ("FP-ASSUMED-UNWANTED", 1, "CONTINUOUS"), "object": ("FP-ASSUMED-UNWANTED", 1, "CONTINUOUS"),
+              "hint": ("FP-USER-HINT", 5, "CONTINUOUS"), "window": ("FP-GLAZING", 140, "CONTINUOUS")}
+    for name, col, lt in dict((v[0], v) for v in layers.values()).values():
         doc.layers.add(name, color=col, linetype=lt)
     msp = doc.modelspace()
     for s in list(segs) + list(proposals):
