@@ -67,6 +67,9 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
      step returns, and the "touches a wall" loophole keeps the stubs. Rule: a bump whose
      depth and width are both small (depth vs face scatter; width small relative to the
      wall run – exact limits to derive and list) is absorbed into the wall line.
+     **Tune carefully (user, 2026-12-15):** settings must be specific so a sill/frame is
+     never confused with a real nib, return or column. When built, check every pair: list
+     each flattened bump (position, depth, width) and eyeball them on an overlay.
   Score with the browser engine (fast); Python only for unported features.
 - **Thresholds (user, 2026-12-15):** the user relies on Claude to pick measurement limits
   (e.g. the 30 mm) and is not cross-checking them. When building: derive each from the data
