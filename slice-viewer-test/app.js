@@ -42,19 +42,13 @@ function showBox(update) {
   if (!b) return;
   if (update.action === "removed") {
     currentBox = null;
-    fill("box", [["Status", "clip box removed"]]);
+    fill("box", [["Status", "clip box removed"]]); $("box").hidden = false;
     updateRunButton();
     return;
   }
   currentBox = b;
-  const yaw = Math.atan2(2 * (b.rotationW * b.rotationZ + b.rotationX * b.rotationY),
-                         1 - 2 * (b.rotationY * b.rotationY + b.rotationZ * b.rotationZ)) * 180 / Math.PI;
-  fill("box", [
-    ["Slice Z (m)", `${m3(b.positionZ - b.sizeZ / 2)} … ${m3(b.positionZ + b.sizeZ / 2)}  (${m3(b.sizeZ)} thick)`],
-    ["X range (m)", `${m3(b.positionX - b.sizeX / 2)} … ${m3(b.positionX + b.sizeX / 2)}`],
-    ["Y range (m)", `${m3(b.positionY - b.sizeY / 2)} … ${m3(b.positionY + b.sizeY / 2)}`],
-    ["Rotation", `${yaw.toFixed(2)}° about Z`],
-  ]);
+  // the clip box numbers (Z, X/Y range, rotation) are not shown to users; only messages are
+  $("box").replaceChildren(); $("box").hidden = true;
   // gentle hint on thickness (mm): thin slices are sparse, thick ones slow and catch furniture
   const t = b.sizeZ;
   const hint = t < 30 ? "Very thin – walls may come out patchy. About 100 mm works well."
@@ -62,7 +56,7 @@ function showBox(update) {
     : "";
   if (hint) {
     const dd = document.createElement("dd"); dd.className = "warn"; dd.textContent = hint;
-    $("box").append(dd);
+    $("box").append(dd); $("box").hidden = false;
   }
   updateRunButton();
 }
