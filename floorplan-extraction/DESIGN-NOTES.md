@@ -257,6 +257,9 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
    across it and checking they match the room in front.
 26. **Class mapping / renaming** (2026-12-15) – a way to map or rename point classes (e.g.
    Trimble 202/204/206) to wall/column/door. Later; users must never have to do it.
+27. **Line draw height** (2026-12-16) – the "Draw lines … below box top" control is hidden;
+   lines draw 1 mm below the clip box top. Find a default that always shows the lines above the
+   points (user: "figure out default setting that always works").
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
