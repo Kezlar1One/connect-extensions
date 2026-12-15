@@ -287,6 +287,8 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
 28. **Tool name vs doorways** (2026-12-16) – REMIND the user: no doorway training done yet, so
    the tool is really wall extraction. Raise renaming it (now "Floorplan Extraction") to reflect
    walls, until doorway work is done.
+29. **Bring back the stats box** (2026-12-16) – REMIND the user: the results box (Points, Time,
+   Walls, To review, Objects) is hidden for now (stats still in the Alpha event log).
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
