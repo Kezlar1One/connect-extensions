@@ -31,9 +31,26 @@ function fill(id, rows) {
 }
 const m3 = (mm) => (mm / 1000).toFixed(3);
 const fmtBytes = (n) => { if (n == null) return "?"; const u = ["B", "KB", "MB", "GB"]; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return `${n.toFixed(i ? 1 : 0)} ${u[i]}`; };
+let loadingSources = false;
 function updateRunButton() {
+  // step 2 waits for step 1: no clip box, no loading or choosing a cloud
+  $("btn-files").disabled = !API || !currentBox || loadingSources;
+  $("file").disabled = !currentBox;
+  refreshSourceLabels();
   const src = sources[Number($("file").value)];
   $("btn-run").disabled = !(currentBox && src && !src.problem) || !!abort;
+}
+
+// the cloud entry shows the clip box's slice thickness, so it follows the box as it changes
+function refreshSourceLabels() {
+  const sel = $("file");
+  const thick = currentBox ? ` · slice ${(currentBox.sizeZ / 1000).toFixed(2)} m thick` : "";
+  sources.forEach((s_, i) => {
+    if (s_.kind !== "rc" || !s_.cloudLabel) return;
+    s_.label = s_.cloudLabel + thick;
+    const o = sel.querySelector(`option[value="${i}"]`);
+    if (o) o.textContent = s_.problem ? `${s_.label} – ${s_.problem}` : s_.label;
+  });
 }
 
 // ---------------------------------------------------------------- clip box
@@ -120,7 +137,8 @@ async function listRealityCapture() {
       const m = await RcStream.readCloudInfo(pc.url);
       const t = m.tightBoundingBox || m.boundingBox;
       item.points = m.points;
-      item.label = `${Number(m.points).toLocaleString()} points, ${(t.uz - t.lz).toFixed(2)} m thick`;
+      item.cloudLabel = `${Number(m.points).toLocaleString()} points in cloud`;
+      item.label = item.cloudLabel;
       if (!Array.isArray(m.pointAttributes)) item.problem = `tiles stored as ${m.pointAttributes} (not supported yet)`;
     } catch (e) { item.problem = e.message; }
     out.push(item);
@@ -129,7 +147,7 @@ async function listRealityCapture() {
 }
 const SHOW_EXPLORER = false;      // Explorer LAS/LAZ files hidden from users for now (user, 2026-12-16)
 $("btn-files").addEventListener("click", async () => {
-  $("btn-files").disabled = true;
+  loadingSources = true; $("btn-files").disabled = true;
   $("file-status").textContent = ""; $("file-status").hidden = true;
   sources = [];
   const notes = [];
@@ -176,7 +194,7 @@ $("btn-files").addEventListener("click", async () => {
   $("file-status").hidden = sources.length > 0;
   $("file-status").textContent = sources.length ? "" :
     (SHOW_EXPLORER ? "Nothing found. Turn on a cloud in Reality Capture, or add a .las/.laz to Explorer." : "Nothing found. Turn on a point cloud in the viewer.") + (notes.length ? ` (${notes.join("; ")})` : "");
-  $("btn-files").disabled = false;
+  loadingSources = false;
   updateRunButton();
 });
 $("file").addEventListener("change", updateRunButton);
@@ -310,7 +328,7 @@ async function drawResult(result, zmm) {
   const ids = await addSegs(all.map((s) => ({ p0: s.p0, p1: s.p1, color: COLOURS[s.kind] || COLOURS.fitted })), zmm);
   shown = all.map((seg, i) => ({ seg, id: ids[i] }));
   for (const c of review.changes) c.ids = (c.fresh || $("rv-show-removed").checked) ? await addSegs(notWallMarks(c.segs), zmm) : [];
-  $("btn-clear").disabled = false;
+  $("btn-clear").disabled = false; $("btn-clear").hidden = false;   // shown once anything has been extracted
   renderReview();
   return all.length;
 }
@@ -499,7 +517,12 @@ function renderReview(note) {
     li.append(el("span", null, `${k + 1}. Not a wall · ${describe(c.segs)}`), btn("Undo", "secondary", () => undoChange(c)));
     list.append(li);
   });
-  $("btn-rerun").disabled = !lastCut || !review.changes.length;
+  // step 4 buttons: no changes since the last run → Accept changes (blue), Re-run (white);
+  // changes waiting → Re-run (blue) and Accept changes hidden until re-run
+  const pending = review.changes.filter((c) => c.fresh !== false).length;
+  $("btn-rerun").disabled = !lastCut || !pending;
+  $("btn-rerun").classList.toggle("secondary", !pending);
+  $("btn-accept-changes").hidden = pending > 0;
   $("btn-dxf").disabled = !lastDraw || !shown.length;
   $("btn-save-tc").disabled = !lastDraw || !shown.length;
   if (typeof updateCsvButton === "function") updateCsvButton();
@@ -643,7 +666,7 @@ $("btn-run").addEventListener("click", async () => {
       ["To review", `${r.proposals_to_review} possible walls, ${r.doorway_gaps} doorways, ${r.walls_isolated_to_check} assumed unwanted`],
       ["Objects", `${r.wall_hung_objects} wall-hung, ${r.walls_behind_furniture_proposed} wall(s) behind furniture`],
     ]);
-    $("result").hidden = false;
+    $("result").hidden = true;   // stats box hidden for now (user, 2026-12-16); stats still go to the event log
     $("legend").hidden = false;
     $("run-status").textContent = `Done – drew ${n} lines.`;
     log(`extraction: ${JSON.stringify(r)}`);
@@ -694,7 +717,8 @@ function writeDxf(segs, z) {
   g(0, "LTYPE"); g(2, "CONTINUOUS"); g(70, 0); g(3, "Solid line"); g(72, 65); g(73, 0); g(40, "0.0");
   g(0, "LTYPE"); g(2, "DASHED"); g(70, 0); g(3, "Dashed __ __ __"); g(72, 65); g(73, 2); g(40, "0.15"); g(49, "0.1"); g(49, "-0.05");
   g(0, "ENDTAB");
-  const layers = [...new Map(Object.values(DXF_LAYERS).map((l) => [l[0], l])).values()];   // one entry per layer name
+  // only layers that hold lines (no empty hint/glazing layers), one entry per name
+  const layers = [...new Map(segs.map((sg) => DXF_LAYERS[sg.kind] || DXF_LAYERS.fitted).map((l) => [l[0], l])).values()];
   g(0, "TABLE"); g(2, "LAYER"); g(70, layers.length + 1);
   g(0, "LAYER"); g(2, "0"); g(70, 0); g(62, 7); g(6, "CONTINUOUS");
   for (const [name, col, lt] of layers) { g(0, "LAYER"); g(2, name); g(70, 0); g(62, col); g(6, lt); }
@@ -947,7 +971,7 @@ async function start() {
     API = await TrimbleConnectWorkspace.connect(window.parent, onEvent, 30000);
     setStatus("Connected", "ok");
     log("Connected to the 3D Viewer");
-    $("btn-files").disabled = false;
+    updateRunButton();
   } catch (e) {
     setStatus("Connection failed", "bad");
     log(`Error: ${e.message || e}`);
