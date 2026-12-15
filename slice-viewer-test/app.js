@@ -31,7 +31,11 @@ function fill(id, rows) {
 }
 const m3 = (mm) => (mm / 1000).toFixed(3);
 const fmtBytes = (n) => { if (n == null) return "?"; const u = ["B", "KB", "MB", "GB"]; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return `${n.toFixed(i ? 1 : 0)} ${u[i]}`; };
+let loadingSources = false;
 function updateRunButton() {
+  // step 2 waits for step 1: no clip box, no loading or choosing a cloud
+  $("btn-files").disabled = !API || !currentBox || loadingSources;
+  $("file").disabled = !currentBox;
   const src = sources[Number($("file").value)];
   $("btn-run").disabled = !(currentBox && src && !src.problem) || !!abort;
 }
@@ -129,7 +133,7 @@ async function listRealityCapture() {
 }
 const SHOW_EXPLORER = false;      // Explorer LAS/LAZ files hidden from users for now (user, 2026-12-16)
 $("btn-files").addEventListener("click", async () => {
-  $("btn-files").disabled = true;
+  loadingSources = true; $("btn-files").disabled = true;
   $("file-status").textContent = ""; $("file-status").hidden = true;
   sources = [];
   const notes = [];
@@ -176,7 +180,7 @@ $("btn-files").addEventListener("click", async () => {
   $("file-status").hidden = sources.length > 0;
   $("file-status").textContent = sources.length ? "" :
     (SHOW_EXPLORER ? "Nothing found. Turn on a cloud in Reality Capture, or add a .las/.laz to Explorer." : "Nothing found. Turn on a point cloud in the viewer.") + (notes.length ? ` (${notes.join("; ")})` : "");
-  $("btn-files").disabled = false;
+  loadingSources = false;
   updateRunButton();
 });
 $("file").addEventListener("change", updateRunButton);
@@ -947,7 +951,7 @@ async function start() {
     API = await TrimbleConnectWorkspace.connect(window.parent, onEvent, 30000);
     setStatus("Connected", "ok");
     log("Connected to the 3D Viewer");
-    $("btn-files").disabled = false;
+    updateRunButton();
   } catch (e) {
     setStatus("Connection failed", "bad");
     log(`Error: ${e.message || e}`);
