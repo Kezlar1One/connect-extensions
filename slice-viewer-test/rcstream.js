@@ -122,6 +122,10 @@
 
   async function streamPotreeBox(cloudUrl, box, onProgress, signal, opts) {
     const concurrency = (opts && opts.concurrency) || 16;
+    // detail cap (fix 22): each level halves the point spacing; read down to the level whose
+    // spacing is about minSpacing (the one in [0.8, 1.6) × minSpacing) and skip finer levels.
+    // The extraction thins to a 1 cm grid, so finer levels cost download for no detail.
+    const minSpacing = (opts && opts.minSpacing) || 0;
     const at = makeResolver(cloudUrl);
     const meta = await readCloudInfo(cloudUrl, signal);
     const lay = layout(meta);
@@ -149,11 +153,14 @@
       inFlight++;
       try { return await fn(); } finally { inFlight--; const nx = queue.shift(); if (nx) nx(); }
     };
+    const levelOk = (name) => !(minSpacing > 0 && meta.spacing > 0) || meta.spacing / 2 ** (name.length - 1) >= 0.8 * minSpacing;
+    let skippedLevels = 0;
     const walk = async (name, nb) => {
       const n = nodes.get(name);
       if (!n || !overlaps(nb, query, eps)) return;
       if (n.count > 0) wanted.push({ name, box: nb, count: n.count });
       if (!n.mask) return;
+      if (!levelOk(name + "0")) { skippedLevels++; return; }   // children are finer than the cap
       let missing = false;
       for (let i = 0; i < 8; i++) if ((n.mask & (1 << i)) && !nodes.has(name + i)) missing = true;
       if (missing) {
@@ -227,6 +234,7 @@
     return {
       xy: xy.subarray(0, kept * 2), z: zs.subarray(0, kept), cls: cls.subarray(0, kept),
       bytesRead, pointsRead, tiles: wanted.length, hrcLoads, cloudPoints: meta.points, meta,
+      capLevel: minSpacing > 0 && meta.spacing > 0 ? Math.floor(Math.log2(meta.spacing / (0.8 * minSpacing))) : null, skippedLevels,
     };
   }
 
