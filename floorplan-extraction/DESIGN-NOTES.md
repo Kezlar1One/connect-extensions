@@ -296,6 +296,10 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
    walls, until doorway work is done.
 29. **Bring back the stats box** (2026-12-16) – REMIND the user: the results box (Points, Time,
    Walls, To review, Objects) is hidden for now (stats still in the Alpha event log).
+31. **Doorways from multi-height slices** (long term, user 2026-12-16) – door detection needs a
+   thicker clip box covering door height and above. Run 2–3 slices at different heights: a gap in
+   the wall lower down that is closed at the top slice (the head above the door), with the same
+   width at 2 or more heights, suggests a doorway. Ties in with item 28 (tool name) and fix 16.
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
