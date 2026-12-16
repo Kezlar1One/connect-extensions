@@ -599,6 +599,7 @@ $("btn-run").addEventListener("click", async () => {
   try {
     let total = (f && f.size) || 0;
     const progress = (p) => {
+      if (p.stage === "index") { $("run-status").textContent = `Reading the Reality Capture tile index… ${p.hrcLoads} index files, ${p.tiles} tiles so far`; return; }
       if (p.total) total = p.total;
       const frac = total ? p.bytesRead / total : 0;
       $("progress").value = frac;

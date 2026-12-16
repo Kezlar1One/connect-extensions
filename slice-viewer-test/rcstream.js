@@ -141,6 +141,14 @@
     await loadHrc("r");
     const wanted = [];
     let hrcLoads = 1;
+    // branches are walked in parallel (index files fetched side by side, not one after another);
+    // a small limiter keeps the number of index requests in flight bounded
+    let inFlight = 0; const queue = [];
+    const limited = async (fn) => {
+      if (inFlight >= concurrency) await new Promise((res) => queue.push(res));
+      inFlight++;
+      try { return await fn(); } finally { inFlight--; const nx = queue.shift(); if (nx) nx(); }
+    };
     const walk = async (name, nb) => {
       const n = nodes.get(name);
       if (!n || !overlaps(nb, query, eps)) return;
@@ -148,8 +156,13 @@
       if (!n.mask) return;
       let missing = false;
       for (let i = 0; i < 8; i++) if ((n.mask & (1 << i)) && !nodes.has(name + i)) missing = true;
-      if (missing) { await loadHrc(name); hrcLoads++; }
-      for (let i = 0; i < 8; i++) if (n.mask & (1 << i)) await walk(name + i, childBox(nb, i));
+      if (missing) {
+        await limited(() => loadHrc(name)); hrcLoads++;
+        if (onProgress) onProgress({ stage: "index", hrcLoads, tiles: wanted.length });
+      }
+      const kids = [];
+      for (let i = 0; i < 8; i++) if (n.mask & (1 << i)) kids.push(walk(name + i, childBox(nb, i)));
+      await Promise.all(kids);
     };
     await walk("r", { lx: bb.lx, ly: bb.ly, lz: bb.lz, ux: bb.ux, uy: bb.uy, uz: bb.uz });
 
