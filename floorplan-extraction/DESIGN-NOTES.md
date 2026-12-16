@@ -134,6 +134,13 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
   Second screenshot also: curtain (wavy, tall in plan) cut into fitted/assumed/possible pieces →
   fix 18; desk edge stays Fitted Wall in the live slice, likely because a thinner slice makes a
   desk apron fill the slice height (fix 12 can't tell) → fix 18 (free-standing, no wall pair).
+  21. (built, held) Reality Capture tile index read in parallel, with progress (was one index
+     file at a time).
+  22. Read only the tile levels we can use: the engine thins points to a 1 cm grid, so octree
+     levels whose point spacing (cloud.js `spacing` / 2^level) is finer than ~5 mm (half the
+     voxel) add download time but no detail. Stop the walk there. Live case: whole-floor box,
+     696 tiles / 440 MB, 9.5 M points kept. Expect the deepest level(s), which hold most of the
+     bytes, to drop out. Check the result looks the same before shipping.
   **Layers (user, 2026-12-16):** FP-FITTED-WALL "Fitted Wall" (green), FP-ASSUMED-WALL "Assumed
   Wall" (cyan), FP-POSSIBLE-WALL "Possible Wall" (magenta), FP-DOORWAY "Doorway" (yellow),
   FP-ASSUMED-UNWANTED "Assumed Unwanted" (red) = check pieces + wall-hung objects merged.
