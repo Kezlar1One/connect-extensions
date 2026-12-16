@@ -288,7 +288,7 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
    200 mm off the south wall shows over the full slice height, so fix 12 can't tell it from a
    wall. The manual ignores it. Ideas: check above the slice (does it reach the ceiling?), or
    leave it to "Not a wall" in review.
-25. **Mirrors** (2026-12-15, 35al sl2) – reflections show as ghost walls behind the mirror,
+25. CLOSED (user 2026-12-16: not trying to fix mirrored surfaces) **Mirrors** (2026-12-15, 35al sl2) – reflections show as ghost walls behind the mirror,
    which then trip the "inside X / behind Y" rules. User: the tool can't be expected to
    separate them. Idea for later: test a candidate face as a mirror by reflecting the points
    across it and checking they match the room in front.
