@@ -214,7 +214,7 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
     Reality Capture cloud shown in the viewer. The URL is a signed (read-only, folder-wide,
     ~1 week) link to a **Potree 1.7** tileset `cloud.js` – readable from the extension, no
     token needed. See "Reality Capture tiles" section below. Undocumented: may change.
-11. **Cutting box "Done"** – check whether confirming the box in the viewer matters.
+11. CLOSED (removed by user 2026-12-16) **Cutting box "Done"** – check whether confirming the box in the viewer matters.
 12. CLOSED (done) **Export** – DXF download BUILT 2026-12-11 (R12 ASCII, metres, Python's layers/colours,
     lines at the slice's median Z; removed lines left out; validated with ezdxf). Still open:
     save back to Connect, layer names to match FXL codes (item 18).
