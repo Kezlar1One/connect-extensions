@@ -208,14 +208,14 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
    allow range requests (live test with a .laz in the project). Small .laz is already in
    the project; user chose to leave the live test parked (2026-12-09).
 8. **Reuse cut slices** – save a cut slice back to the project so big scans stream once.
-9. **COPC** – only if LAZ and pre-cut slices fall short.
+9. ~~**COPC**~~ – CLOSED 2026-12-16 (user agreed): Reality Capture tile reading with the 5 mm level cap gives the same box-and-detail reading.
 10. **Reality Capture API** – waiting on Trimble (read points/tiles inside a box).
     **Workaround found 2026-12-09:** `API.viewer.getPointClouds()` returns `{id, url}` for each
     Reality Capture cloud shown in the viewer. The URL is a signed (read-only, folder-wide,
     ~1 week) link to a **Potree 1.7** tileset `cloud.js` – readable from the extension, no
     token needed. See "Reality Capture tiles" section below. Undocumented: may change.
 11. **Cutting box "Done"** – check whether confirming the box in the viewer matters.
-12. **Export** – DXF download BUILT 2026-12-11 (R12 ASCII, metres, Python's layers/colours,
+12. CLOSED (done) **Export** – DXF download BUILT 2026-12-11 (R12 ASCII, metres, Python's layers/colours,
     lines at the slice's median Z; removed lines left out; validated with ezdxf). Still open:
     save back to Connect, layer names to match FXL codes (item 18).
 13. **Connect may load/refresh more slowly with the custom extensions** (user observation,
@@ -231,7 +231,7 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
     correctly (2026-12-09).
 16. **Set Concise mode** – user was told to ask Claude to switch its replies to Concise mode
     (2026-12-11). Raise this when the user is ready.
-17. **Production build: hide the cutting-box readout** (Slice Z / X / Y / rotation) in step 1
+17. CLOSED (done: readout hidden) **Production build: hide the cutting-box readout** (Slice Z / X / Y / rotation) in step 1
     and the **extraction results table** (points, time, walls, to review, objects): collapse it or
     put it behind a hover icon (2026-12-11),
     (2026-12-11). Show only the thickness, and only if users end up defining it. Related idea:
@@ -264,7 +264,7 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
     that click); (b) probe `API.viewer.addIcon` – a ✓ icon placed beside the selected line in
     the viewer, if Connect reports clicks on icons, could act as an in-viewer Remove button.
     A popup button over the viewer or a fake click is not possible (browser/Connect limits).
-20. **Name of the step 2 button** (2026-12-11) – currently "Load point clouds" (it only fills
+20. CLOSED (done: "Load your selection") **Name of the step 2 button** (2026-12-11) – currently "Load point clouds" (it only fills
     the list). User floated "Process" or similar; revisit the wording, possibly with the list
     filling itself automatically so no button is needed.
 21. **Clicks on empty space** (2026-12-11) – `viewer.onPicked` gives `{}` (no position) when
@@ -276,7 +276,7 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
     picking *worse* (only exact hits on points) – reverted. Whatever tool Connect had active
     before (showed a "Face" snap marker) seemed to help picks reach the scan. Worth probing
     which tool/snapTypes give snapping (ToolOptions.snapTypes; names not documented).
-22. **Panel order: review then export** (2026-12-11) – export buttons currently sit in step 3,
+22. CLOSED (done: Accept / Review + Edit flow) **Panel order: review then export** (2026-12-11) – export buttons currently sit in step 3,
     so after reviewing in step 4 the user has to go back up. Decide the flow. Suggestion:
     1 Clip box · 2 Use Point Cloud · 3 Extract walls · 4 Review (optional, collapsible) ·
     5 Export (Download DXF, Save to Connect, TBC coded points) – step 5 shows as soon as
