@@ -134,6 +134,19 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
   Second screenshot also: curtain (wavy, tall in plan) cut into fitted/assumed/possible pieces →
   fix 18; desk edge stays Fitted Wall in the live slice, likely because a thinner slice makes a
   desk apron fill the slice height (fix 12 can't tell) → fix 18 (free-standing, no wall pair).
+  21. (built, held) Reality Capture tile index read in parallel, with progress (was one index
+     file at a time).
+  22. Read only the tile levels we can use: the engine thins points to a 1 cm grid, so octree
+     levels whose point spacing (cloud.js `spacing` / 2^level) is finer than ~5 mm (half the
+     voxel) add download time but no detail. Stop the walk there. Live case: whole-floor box,
+     696 tiles / 440 MB, 9.5 M points kept. Expect the deepest level(s), which hold most of the
+     bytes, to drop out. Check the result looks the same before shipping.
+     (built, held; user chose 2026-12-16) Rule: read down to the first level whose spacing is
+     5 mm or finer, then stop. Tested on tiled copies built like Connect's: 35al sl2 every level
+     63 MB / extract 5.0 s / recall 65.6 %; 3.8 mm level 23 MB / 1.4 s / 65.5 % (same drawing);
+     7.7 mm level 8 MB / 0.7 s / 58.4 % (no wall points lost, ~6 m flipped to Assumed Unwanted by
+     the "not connected" rule). 35al at the 5.7 mm level: 45 MB vs 173 MB, recall 64.1 vs 70.7 %,
+     same cause. Threshold 5 mm is half the 1 cm engine grid (derived); coarser is parked (item 32).
   **Layers (user, 2026-12-16):** FP-FITTED-WALL "Fitted Wall" (green), FP-ASSUMED-WALL "Assumed
   Wall" (cyan), FP-POSSIBLE-WALL "Possible Wall" (magenta), FP-DOORWAY "Doorway" (yellow),
   FP-ASSUMED-UNWANTED "Assumed Unwanted" (red) = check pieces + wall-hung objects merged.
@@ -292,6 +305,15 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
 30. **Hotkeys need a click first** (2026-12-16) – review keys (1, Enter, Esc, Ctrl+Z) only work
    after the panel has been clicked, because the viewer holds keyboard focus. Fix so they work
    straight away; the "Keys (click this panel first)" hint is hidden (users won't follow it).
+31. **Doorways from multi-height slices** (long term, user 2026-12-16) – door detection needs a
+   thicker clip box covering door height and above. Run 2–3 slices at different heights: a gap in
+   the wall lower down that is closed at the top slice (the head above the door), with the same
+   width at 2 or more heights, suggests a doorway. Ties in with item 28 (tool name) and fix 16.
+32. **Can the tile cap go coarser?** (to do, user 2026-12-16) – the Reality Capture read now stops
+   at the first tile level at 5 mm or finer (3.8 mm on 35al sl2). On 35al sl2 the next level up
+   (7.7 mm) cut data to 8 MB (vs 23 MB) and found the same wall points, but ~6 m of wall flipped to
+   Assumed Unwanted via the "not connected" rule. Review more examples to see if ~7.7 mm is enough
+   (likely tied to fixing that rule).
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with

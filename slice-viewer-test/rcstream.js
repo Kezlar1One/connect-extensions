@@ -122,8 +122,8 @@
 
   async function streamPotreeBox(cloudUrl, box, onProgress, signal, opts) {
     const concurrency = (opts && opts.concurrency) || 16;
-    // detail cap (fix 22): each level halves the point spacing; read down to the level whose
-    // spacing is about minSpacing (the one in [0.8, 1.6) × minSpacing) and skip finer levels.
+    // detail cap (fix 22): each level halves the point spacing; read down to the first level whose
+    // spacing is minSpacing or finer, and skip the levels below it.
     // The extraction thins to a 1 cm grid, so finer levels cost download for no detail.
     const minSpacing = (opts && opts.minSpacing) || 0;
     const at = makeResolver(cloudUrl);
@@ -153,7 +153,7 @@
       inFlight++;
       try { return await fn(); } finally { inFlight--; const nx = queue.shift(); if (nx) nx(); }
     };
-    const levelOk = (name) => !(minSpacing > 0 && meta.spacing > 0) || meta.spacing / 2 ** (name.length - 1) >= 0.8 * minSpacing;
+    const levelOk = (name) => !(minSpacing > 0 && meta.spacing > 0) || meta.spacing / 2 ** (name.length - 2) > minSpacing;   // parent still coarser than the cap
     let skippedLevels = 0;
     const walk = async (name, nb) => {
       const n = nodes.get(name);
@@ -234,7 +234,7 @@
     return {
       xy: xy.subarray(0, kept * 2), z: zs.subarray(0, kept), cls: cls.subarray(0, kept),
       bytesRead, pointsRead, tiles: wanted.length, hrcLoads, cloudPoints: meta.points, meta,
-      capLevel: minSpacing > 0 && meta.spacing > 0 ? Math.floor(Math.log2(meta.spacing / (0.8 * minSpacing))) : null, skippedLevels,
+      capLevel: minSpacing > 0 && meta.spacing > 0 ? Math.max(0, Math.ceil(Math.log2(meta.spacing / minSpacing))) : null, skippedLevels,
     };
   }
 

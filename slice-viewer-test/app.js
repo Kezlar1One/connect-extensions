@@ -623,8 +623,10 @@ $("btn-run").addEventListener("click", async () => {
         else log("that Reality Capture cloud is no longer shown in the viewer – using the link from when it was listed");
       } catch (e) { /* keep the old link */ }
       $("run-status").textContent = "Reading the Reality Capture tile index…";
-      cut = await RcStream.streamPotreeBox(url, box, progress, abort.signal);
-      log(`Reality Capture: ${cut.tiles} tile(s) overlap the box, ${cut.hrcLoads} index file(s) read`);
+      // fix 22: stop at the first tile level with point spacing 5 mm or finer (half the 1 cm engine grid)
+      cut = await RcStream.streamPotreeBox(url, box, progress, abort.signal, { minSpacing: 0.005 });
+      log(`Reality Capture: ${cut.tiles} tile(s) overlap the box, ${cut.hrcLoads} index file(s) read` +
+        (cut.capLevel != null ? `, read down to level ${cut.capLevel}` : ""));
     } else {
       srcName = /\.laz$/i.test(f.name) ? "LAZ" : "LAS";
       await getToken();
