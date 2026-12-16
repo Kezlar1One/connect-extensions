@@ -258,7 +258,7 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
     code + string number, chained polylines). Needs a TBC Process Feature Codes test.
     **To do (user):** finalise the ~5 output line types/layers and their names, and ship a
     **default .FXL** matching them, so users without their own library can use ours.
-19. **Enter on the first Remove** (2026-12-11) – keyboard focus stays in the viewer after a
+19. MERGED into 30 (same cause: the viewer holds keyboard focus; user 2026-12-16) **Enter on the first Remove** (2026-12-11) – keyboard focus stays in the viewer after a
     pick until the user has clicked in the panel once; after that the panel can pull focus
     back and Enter works. Ideas: (a) habit: turn tools on with the panel button (counts as
     that click); (b) probe `API.viewer.addIcon` – a ✓ icon placed beside the selected line in
@@ -302,7 +302,7 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
    walls, until doorway work is done.
 29. **Bring back the stats box** (2026-12-16) – REMIND the user: the results box (Points, Time,
    Walls, To review, Objects) is hidden for now (stats still in the Alpha event log).
-30. **Hotkeys need a click first** (2026-12-16) – review keys (1, Enter, Esc, Ctrl+Z) only work
+30. **Hotkeys need a click first** (includes item 19, Enter on the first Remove) (2026-12-16) – review keys (1, Enter, Esc, Ctrl+Z) only work
    after the panel has been clicked, because the viewer holds keyboard focus. Fix so they work
    straight away; the "Keys (click this panel first)" hint is hidden (users won't follow it).
 31. **Doorways from multi-height slices** (long term, user 2026-12-16) – door detection needs a
