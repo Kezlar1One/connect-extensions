@@ -223,9 +223,9 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
     Slice viewer test), whether each loads at page start, what each pulls in on load
     (Workspace API script, extract/LAS/LAZ code; laz-perf loads only on first LAZ use), and
     compare load times with them disabled.
-14. **Before release: hide the event log** in the extension panel (keep it available for
+14. CLOSED (removed by user 2026-12-16) **Before release: hide the event log** in the extension panel (keep it available for
     troubleshooting, e.g. behind a "details" toggle, but not shown by default).
-15. **Uploads from TBC / TRW** – check which file format Trimble Business Center and Trimble
+15. CLOSED (removed by user 2026-12-16) **Uploads from TBC / TRW** – check which file format Trimble Business Center and Trimble
     RealWorks produce when publishing a point cloud to Connect from inside the software (LAS,
     LAZ, RWP, TZF, E57…?), and whether the extension still finds, streams and extracts it
     correctly (2026-12-09).
