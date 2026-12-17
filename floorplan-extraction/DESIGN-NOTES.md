@@ -314,6 +314,11 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
    (7.7 mm) cut data to 8 MB (vs 23 MB) and found the same wall points, but ~6 m of wall flipped to
    Assumed Unwanted via the "not connected" rule. Review more examples to see if ~7.7 mm is enough
    (likely tied to fixing that rule).
+33. **Explain LAS 1.4 for classes** (to do later, user 2026-12-17) – live test: Unnamed.las from
+   TBC came as LAS 1.2, point format 2, classes only 0/1, so the TBC classes (202 wall etc.) were
+   lost: formats 0–5 hold codes 0–31 only. Give users an explanation (tooltip/help, and maybe a
+   note when a 1.2–1.3 file has only 0/1) that class-based features need a LAS 1.4 export
+   (point format 6+).
 
 ## Goal
 Take a horizontal slice of a point cloud and digitise linework from it automatically, with
