@@ -49,6 +49,7 @@
     let consumed = 0;                  // absolute file offset of pending[0]
     let bytesRead = 0, pointsRead = 0;
     let cap = 1 << 20, kept = 0;
+    const classCounts = new Float64Array(256);   // points in the box per classification code
     let xy = new Float64Array(cap * 2), zs = new Float32Array(cap);
     let lastReport = 0;
 
@@ -84,6 +85,7 @@
         const rl = hdr.recLen;
         const { sx, sy, sz, ox, oy, oz } = hdr;
         const { cx, cy, cz, hx, hy, hz, q } = box;
+        const cOff = hdr.fmt >= 6 ? 16 : 15, cMask = hdr.fmt >= 6 ? 0xff : 0x1f;   // classification byte
         while (pos + rl <= buf.length && pointsRead < hdr.count) {
           const x = dv.getInt32(pos, true) * sx + ox;
           const y = dv.getInt32(pos + 4, true) * sy + oy;
@@ -92,7 +94,9 @@
           pointsRead++;
           let dx = x - cx, dy = y - cy, dz = z - cz;
           if (rotated) [dx, dy, dz] = invRotate(q, dx, dy, dz);
-          if (dx >= -hx && dx <= hx && dy >= -hy && dy <= hy && dz >= -hz && dz <= hz) keep(x, y, z);
+          if (dx >= -hx && dx <= hx && dy >= -hy && dy <= hy && dz >= -hz && dz <= hz) {
+            keep(x, y, z); classCounts[dv.getUint8(pos - rl + cOff) & cMask]++;
+          }
         }
       }
       pending = buf.slice(pos);
@@ -104,7 +108,7 @@
       }
     }
     if (onProgress) onProgress({ bytesRead, total, pointsRead, kept, header: hdr, done: true });
-    return { xy: xy.subarray(0, kept * 2), z: zs.subarray(0, kept), header: hdr, bytesRead, pointsRead };
+    return { xy: xy.subarray(0, kept * 2), z: zs.subarray(0, kept), header: hdr, bytesRead, pointsRead, classCounts };
   }
 
   const api = { streamLasBox, readHeader };

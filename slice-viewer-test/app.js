@@ -649,6 +649,7 @@ $("btn-run").addEventListener("click", async () => {
     lastCut = { xy: cut.xy, z: cut.z };
     $("btn-save").disabled = nKept === 0;
     log(`${srcName}: read ${cut.pointsRead.toLocaleString()} points (${fmtBytes(cut.bytesRead)}) in ${((t1 - t0) / 1000).toFixed(1)} s; kept ${nKept.toLocaleString()}`);
+    logClasses(srcName, cut);
     if (nKept < 100) throw new Error(`only ${nKept} points inside the clip box – check the box covers the scan.`);
     $("run-status").textContent = `Extracting walls from ${nKept.toLocaleString()} points…`;
     await new Promise((r) => setTimeout(r, 30));   // let the UI update
@@ -981,3 +982,31 @@ async function start() {
   }
 }
 start();
+
+// Classification probe (parked item 10): report which class codes the source carries, so we can
+// see in a live run what Connect keeps. Logging only; extraction does not use classes yet.
+// Names: LAS standard 0–18; 200–211 as Connect's 3D Viewer lists them for Reality Capture clouds.
+const CLASS_NAMES = { 0: "never classified", 1: "unclassified", 2: "ground", 3: "low veg", 4: "medium veg",
+  5: "high veg", 6: "building", 7: "noise", 9: "water", 17: "bridge", 18: "high noise",
+  200: "other/outside", 201: "floor", 202: "wall", 203: "ceiling", 204: "columns", 205: "beams",
+  206: "doors", 207: "noise", 208: "pipes", 211: "temporary" };
+function classSummary(counts) {
+  const tot = counts.reduce((a, b) => a + b, 0);
+  if (!tot) return "none";
+  const rows = [];
+  counts.forEach((n, c) => { if (n) rows.push([c, n]); });
+  rows.sort((a, b) => b[1] - a[1]);
+  return rows.map(([c, n]) => `${c}${CLASS_NAMES[c] ? ` ${CLASS_NAMES[c]}` : ""} ${(100 * n / tot).toFixed(n / tot < 0.01 ? 2 : 0)}%`).join(" · ");
+}
+function logClasses(srcName, cut) {
+  if (cut.header) log(`${srcName} file: LAS ${cut.header.version}, point format ${cut.header.fmt}`);
+  if (cut.hasClassAttr === false) { log("classes: the tiles have no classification attribute"); return; }
+  if (cut.cloudClassCounts) {
+    const cc = cut.cloudClassCounts, arr = new Array(256).fill(0);
+    if (Array.isArray(cc)) cc.forEach((n, i) => { if (i < 256) arr[i] = +n || 0; });
+    else Object.entries(cc).forEach(([k, n]) => { if (+k < 256) arr[+k] = +n || 0; });
+    log(`classes in the whole cloud (tile index): ${classSummary(arr)}`);
+    if (!arr.some((n) => n)) log(`tile index class counts as stored: ${JSON.stringify(cc).slice(0, 300)}`);
+  }
+  if (cut.classCounts) log(`classes in the clip box: ${classSummary(Array.from(cut.classCounts))}`);
+}

@@ -231,7 +231,10 @@
     report(false);
     await Promise.all(Array.from({ length: Math.min(concurrency, wanted.length) }, worker));
     report(true);
+    const classCounts = new Float64Array(256);   // points in the box per classification code
+    for (let i = 0; i < kept; i++) classCounts[cls[i]]++;
     return {
+      classCounts, hasClassAttr: lay.cls >= 0, cloudClassCounts: meta.pointClassCount || null,
       xy: xy.subarray(0, kept * 2), z: zs.subarray(0, kept), cls: cls.subarray(0, kept),
       bytesRead, pointsRead, tiles: wanted.length, hrcLoads, cloudPoints: meta.points, meta,
       capLevel: minSpacing > 0 && meta.spacing > 0 ? Math.max(0, Math.ceil(Math.log2(meta.spacing / minSpacing))) : null, skippedLevels,

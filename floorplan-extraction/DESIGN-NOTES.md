@@ -658,6 +658,14 @@ Needs thinking through before building the extension UI:
   include floors, walls, pipes, temporary structures. No accuracy data published.
 - TBC's indoor classifier has Floor, Grated floor, Wall (vertical only), Ceiling, and no
   furniture class.
+- **Class probe BUILT 2026-12-17 (logging only):** the Alpha event log now lists the class
+  codes in the clip box (LAS/LAZ: byte 16 for formats 6–10, byte 15 & 0x1F for 0–5; Reality
+  Capture: tile CLASSIFICATION attribute) plus, for Reality Capture, cloud.js `pointClassCount`
+  for the whole cloud, and the LAS version/point format. Names shown: LAS standard 0–18 and
+  Connect's viewer list 200–211. Offline check on 35a_34class: LAS and tiled copy both report
+  0 and 202 in the same box. Live test needed: does Connect keep an uploaded LAS's classes in
+  its Reality Capture tiles, and where does its AI classification put classes?
+  Note: the sample's codes 202/204/206 match Connect's viewer list (wall, columns, doors).
 - Test later: run it on the full scan, export the slice with classes, and measure how
   many points on our fitted lines are labelled Wall vs how many furniture points are.
 

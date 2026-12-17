@@ -322,6 +322,8 @@
 
     let cap = 1 << 20, kept = 0;
     let xy = new Float64Array(cap * 2), zs = new Float32Array(cap);
+    const classCounts = new Float64Array(256);   // points in the box per classification code
+    const cOff = hdr.fmt >= 6 ? 16 : 15, cMask = hdr.fmt >= 6 ? 0xff : 0x1f;
     let pending = new Uint8Array(0);
     let chunkIdx = 0, bytesRead = first.bytes.length + tableBytes.length, pointsRead = 0, lastReport = 0;
     // for the first 200 OK fallback (whole file), skip to dataStart
@@ -360,6 +362,7 @@
                 const nz = new Float32Array(cap); nz.set(zs); zs = nz;
               }
               xy[2 * kept] = x; xy[2 * kept + 1] = y; zs[kept] = z; kept++;
+              classCounts[lazPerf.HEAPU8[pointPtr + cOff] & cMask]++;
             }
           }
           pointsRead += n;
@@ -379,7 +382,7 @@
       if (chunkPtr) lazPerf._free(chunkPtr);
     }
     if (onProgress) onProgress({ bytesRead, total: fileSize, pointsRead, kept, header: hdr, done: true });
-    return { xy: xy.subarray(0, kept * 2), z: zs.subarray(0, kept), header: hdr, bytesRead, pointsRead };
+    return { xy: xy.subarray(0, kept * 2), z: zs.subarray(0, kept), header: hdr, bytesRead, pointsRead, classCounts };
   }
 
   const api = { streamLazBox, readChunkTable, parseHeaderAndVlrs };
