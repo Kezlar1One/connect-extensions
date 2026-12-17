@@ -299,7 +299,8 @@
         for (let c = 0; c < nx * ny; c++) start[c + 1] += start[c];
         const fill = start.slice(0, nx * ny), idx = new Int32Array(n);
         for (let i = 0; i < n; i++) idx[fill[cellOf[i]]++] = i;
-        const coverage = (sg) => {
+        // points per height band along a face (p0 → p1, within face_tol)
+        const bandCounts = (sg) => {
           const d = dir(sg), L = len(sg), cnt = new Int32Array(NB);
           const x0 = Math.max(0, Math.floor((Math.min(sg.p0[0], sg.p1[0]) - T.face_tol - mnx) / gc)), x1 = Math.min(nx - 1, Math.floor((Math.max(sg.p0[0], sg.p1[0]) + T.face_tol - mnx) / gc));
           const y0 = Math.max(0, Math.floor((Math.min(sg.p0[1], sg.p1[1]) - T.face_tol - mny) / gc)), y1 = Math.min(ny - 1, Math.floor((Math.max(sg.p0[1], sg.p1[1]) + T.face_tol - mny) / gc));
@@ -314,10 +315,13 @@
               cnt[b]++; tot++;
             }
           }
-          if (tot < 10) return 1;                    // too few points to judge: leave it alone
           const need = Math.max(3, 0.02 * tot);
-          let k = 0; for (let b = 0; b < NB; b++) if (cnt[b] >= need) k++;
-          return k / NB;
+          return { filled: Array.from(cnt, (c) => c >= need), tot };
+        };
+        const coverage = (sg) => {
+          const { filled, tot } = bandCounts(sg);
+          if (tot < 10) return 1;                    // too few points to judge: leave it alone
+          return filled.filter(Boolean).length / NB;
         };
         const cov = new Map();
         for (const sg of all) if (sg.kind === "fitted" || sg.kind === "isolated" || sg.kind === "object") cov.set(sg, coverage(sg));
@@ -339,6 +343,48 @@
             return r.off <= T.partner_max && ov >= 0.5 * Math.min(len(sg), len(q)); })());
           if (pair) { gone.add(sg); rep.top_only_dropped++; continue; }
           sg.kind = "isolated"; sg.note = `only seen in ${Math.round(c * NB)}/${NB} of the slice height – check`; rep.top_only_flagged++;
+        }
+        // fix 23: a face that stops below the slice top, with a parallel wall just behind it that
+        // is seen above that top along the same stretch, is an object in front of the wall
+        // (bench, cabinet, desk front). Two faces of one wall are both full height, so they never
+        // match; a wall behind furniture is the back face, seen above the front one, so it stays.
+        rep.objects_below_wall_top = 0;
+        const topBand = (f) => f.lastIndexOf(true);
+        for (const sg of all) {
+          if (gone.has(sg) || (sg.kind !== "fitted" && sg.kind !== "isolated")) continue;
+          const fs = bandCounts(sg);
+          if (fs.tot < 10) continue;
+          const top = topBand(fs.filled);
+          if (top < 0 || top >= NB - 1) continue;   // reaches the slice top
+          const L = len(sg), d = dir(sg);
+          // window sill: the wall face below a window continues at full height either side on the
+          // same line; an object's front has no wall on its line
+          const onWallLine = all.some((q) => q !== sg && q.kind === "fitted" && angDiff(dir(q), d) <= T.parallel_deg && (() => {
+            const r = onLine(sg, q);
+            if (r.off > T.stack_tol || !((r.t1 <= 0 && r.t1 > -T.run_reach) || (r.t0 >= L && r.t0 < L + T.run_reach))) return false;
+            const qb = bandCounts(q); return qb.tot >= 10 && topBand(qb.filled) >= NB - 1; })());
+          if (onWallLine) continue;
+          const back = all.some((f) => {
+            if (f === sg || gone.has(f) || f.kind !== "fitted" || angDiff(dir(f), d) > T.parallel_deg) return false;
+            const r = onLine(f, sg);
+            // any gap: two faces of one wall reach the same top, so they never match below
+            if (r.off <= T.stack_tol || r.off > T.top_behind_max) return false;
+            const t0 = Math.max(r.t0, 0), t1 = Math.min(r.t1, len(f));
+            if (t1 - t0 < 0.5 * L) return false;
+            // the stretch of f behind sg
+            const df = dir(f), sub = { p0: [f.p0[0] + df[0] * t0, f.p0[1] + df[1] * t0], p1: [f.p0[0] + df[0] * t1, f.p0[1] + df[1] * t1] };
+            const fb = bandCounts(sub);
+            return fb.tot >= 10 && topBand(fb.filled) > top;
+          });
+          if (!back) continue;
+          sg.kind = "object"; sg.note = "object in front of a wall (stops below the slice top, wall seen above it)";
+          rep.objects_below_wall_top++;
+          // its corner closures / proposals go too, unless they lie along a wall
+          for (const o of all) {
+            if (!(o.kind === "assumed" || o.kind === "proposed" || o.kind === "doorway")) continue;
+            if (!(ptSeg(o.p0, sg) < T.connect_tol || ptSeg(o.p1, sg) < T.connect_tol)) continue;
+            if (!all.some((q) => q.kind === "fitted" && angDiff(dir(q), dir(o)) <= T.parallel_deg && onLine(q, o).off <= T.stack_tol)) gone.add(o);
+          }
         }
         dropWithConnectors(gone);
       }

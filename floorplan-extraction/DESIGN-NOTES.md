@@ -153,6 +153,14 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
      empty space (plus a cyan line). Rules: (a) a piece joined to a wall line by a return at
      its end is a step in that wall, not furniture: no "behind furniture" line for it, and not
      isolated; (b) ties to the "not connected" fix (list item 6). Needs the slice .LAS to check.
+     Slice sent (thick, 0.79–1.51 m): the false line was a bench/cabinet front at x 1.70, 0.29 m
+     in front of the east wall, points only in the lower 4/8 bands; the wall behind is seen
+     above it. BUILT (held, branch claude/fix-23): a face that stops below the slice top, with a
+     parallel fitted wall behind it (stack tol < gap ≤ top_behind_max 0.80 m) seen in a higher
+     band along the same stretch, becomes an object (Assumed Unwanted) and its connectors go.
+     Two faces of one wall reach the same top, so no lower bound at wall thickness. Guard for
+     window sills: skip if a full-height wall continues on the same line (within run_reach).
+     Run on this slice only: bench line now Assumed Unwanted, corner closure gone.
   **Layers (user, 2026-12-16):** FP-FITTED-WALL "Fitted Wall" (green), FP-ASSUMED-WALL "Assumed
   Wall" (cyan), FP-POSSIBLE-WALL "Possible Wall" (magenta), FP-DOORWAY "Doorway" (yellow),
   FP-ASSUMED-UNWANTED "Assumed Unwanted" (red) = check pieces + wall-hung objects merged.
