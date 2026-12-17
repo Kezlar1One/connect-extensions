@@ -161,6 +161,9 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
      Two faces of one wall reach the same top, so no lower bound at wall thickness. Guard for
      window sills: skip if a full-height wall continues on the same line (within run_reach).
      Run on this slice only: bench line now Assumed Unwanted, corner closure gone.
+     Benchmark v6 (js straight/exact, base = main vs fix 23): recall unchanged on all four;
+     precision 35al 0.708 → 0.727, sl2 0.515 → 0.527, rm5/slice1 unchanged; 35al review 70 → 60.
+     Fitted → Assumed Unwanted: 35al 3.0 m, sl2 1.6 m, none on the manual lines.
   **Layers (user, 2026-12-16):** FP-FITTED-WALL "Fitted Wall" (green), FP-ASSUMED-WALL "Assumed
   Wall" (cyan), FP-POSSIBLE-WALL "Possible Wall" (magenta), FP-DOORWAY "Doorway" (yellow),
   FP-ASSUMED-UNWANTED "Assumed Unwanted" (red) = check pieces + wall-hung objects merged.
