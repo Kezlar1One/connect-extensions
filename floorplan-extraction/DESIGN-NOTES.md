@@ -720,6 +720,11 @@ Needs thinking through before building the extension UI:
   red (red 25 m, fitted 174.5 → 166.2 m). Split vote (class_drop_max 0.1, GUESS, off by default):
   22 faces deleted, 8 red, red back to 17 m; the removed pieces sit on temporary/unclassified
   points (furniture).
+  banyoLowerClas (10.7 M pts, z −0.22…0.05; 202 84 %, 206 9 %, 211 3 %, 0 3 %, 201 1 %): all
+  points red 8 m; vote 12 faces red (16 m); split: all 12 deleted (red 7 m). Deleted: steps/
+  edges classed floor (y −0.18/−0.45, x 9–10.5), temporary pieces, AND 2.5 m on the east outer
+  line (x 15.04, y 2.3–4.8) classed 211 temporary through the full slice height – joinery over
+  the wall or a misclassified wall (asked user). Split would delete a missed wall outright.
   Also confirmed: a LAS 1.4 uploaded to Explorer and tiled with Connect's tile button keeps its
   classes in the Reality Capture tiles (same class counts). LAS 1.2/1.3 loses codes above 31.
 - Test later: run it on the full scan, export the slice with classes, and measure how
