@@ -237,13 +237,13 @@ async function clearLines() {
 // (falls back to running in the panel if workers aren't available)
 let worker = null;
 const buildV = (() => { const sc = [...document.scripts].find((x) => /app\.js\?v=/.test(x.src)); const m = sc && sc.src.match(/v=(\d+)/); return m ? m[1] : ""; })();
-function runExtraction(xy, z) {
+function runExtraction(xy, z, cls) {
   try { if (!worker) worker = new Worker(`extract-worker.js?v=${buildV}`); } catch (e) { worker = null; }
-  if (!worker) return Promise.resolve(FloorplanExtract.extractFloorplan(xy, undefined, z));
+  if (!worker) return Promise.resolve(FloorplanExtract.extractFloorplan(xy, undefined, z, cls));
   return new Promise((resolve, reject) => {
     worker.onmessage = (e) => (e.data.ok ? resolve(e.data.result) : reject(new Error(e.data.error)));
-    worker.onerror = (e) => { worker = null; log(`extraction worker failed (${e.message || "error"}) – running in the panel`); resolve(FloorplanExtract.extractFloorplan(xy, undefined, z)); };
-    worker.postMessage({ xy: xy.slice(), z: z ? z.slice() : null, v: buildV });
+    worker.onerror = (e) => { worker = null; log(`extraction worker failed (${e.message || "error"}) – running in the panel`); resolve(FloorplanExtract.extractFloorplan(xy, undefined, z, cls)); };
+    worker.postMessage({ xy: xy.slice(), z: z ? z.slice() : null, cls: cls ? cls.slice() : null, v: buildV });
   });
 }
 
@@ -549,7 +549,7 @@ $("btn-rerun").addEventListener("click", async () => {
   const t = performance.now();
   try {
     await new Promise((r) => setTimeout(r, 30));   // let the button change paint first
-    const result = await runExtraction(lastCut.xy, lastCut.z);
+    const result = await runExtraction(lastCut.xy, lastCut.z, lastCut.cls);
     btn.textContent = "Drawing lines…";
     lastDraw.result = result;
     for (const c of review.changes) c.fresh = false;   // after a re-run, removed lines are hidden unless "Show removed"
@@ -646,7 +646,7 @@ $("btn-run").addEventListener("click", async () => {
     }
     const t1 = performance.now();
     const nKept = cut.xy.length / 2;
-    lastCut = { xy: cut.xy, z: cut.z };
+    lastCut = { xy: cut.xy, z: cut.z, cls: cut.cls || null };
     $("btn-save").disabled = nKept === 0;
     log(`${srcName}: read ${cut.pointsRead.toLocaleString()} points (${fmtBytes(cut.bytesRead)}) in ${((t1 - t0) / 1000).toFixed(1)} s; kept ${nKept.toLocaleString()}`);
     logClasses(srcName, cut);
@@ -654,7 +654,7 @@ $("btn-run").addEventListener("click", async () => {
     $("run-status").textContent = `Extracting walls from ${nKept.toLocaleString()} points…`;
     await new Promise((r) => setTimeout(r, 30));   // let the UI update
     $("progress").hidden = false; $("progress").removeAttribute("value");   // moving bar while extracting
-    const result = await runExtraction(cut.xy, cut.z);
+    const result = await runExtraction(cut.xy, cut.z, cut.cls);
     const t2 = performance.now();
     // draw just under the top of the box, so lines sit above the slice's points in top view
     if (review.changes.length) log(`new slice: ${review.changes.length} change(s) from the last run cleared`);
@@ -912,9 +912,10 @@ $("btn-save-tc").addEventListener("click", async () => {
   }
 });
 
-// ---------------------------------------------------------------- download the slice as LAS 1.2
-function writeLas(xy, z) {
-  const n = xy.length / 2, hdr = 227, rec = 20;
+// ---------------------------------------------------------------- download the slice as LAS 1.4
+// Point format 6 so class codes above 31 (Connect's 200–211) survive; unknown classes are 1.
+function writeLas(xy, z, cls) {
+  const n = xy.length / 2, hdr = 375, rec = 30;
   let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
   for (let i = 0; i < n; i++) {
     const x = xy[2 * i], y = xy[2 * i + 1], zz = z[i];
@@ -923,26 +924,29 @@ function writeLas(xy, z) {
   }
   const buf = new ArrayBuffer(hdr + n * rec), dv = new DataView(buf), u8 = new Uint8Array(buf);
   "LASF".split("").forEach((ch, k) => u8[k] = ch.charCodeAt(0));
-  dv.setUint8(24, 1); dv.setUint8(25, 2);
+  dv.setUint16(6, 0x10, true);                       // global encoding: WKT bit (required for formats 6+)
+  dv.setUint8(24, 1); dv.setUint8(25, 4);
   const sw = "Floorplan Extraction"; for (let k = 0; k < sw.length; k++) u8[58 + k] = sw.charCodeAt(k);
   dv.setUint16(94, hdr, true); dv.setUint32(96, hdr, true); dv.setUint32(100, 0, true);
-  dv.setUint8(104, 0); dv.setUint16(105, rec, true); dv.setUint32(107, n, true); dv.setUint32(111, n, true);
+  dv.setUint8(104, 6); dv.setUint16(105, rec, true); dv.setUint32(107, 0, true);   // legacy count 0 for format 6
   const sc = 0.0001, ox = Math.floor(minX), oy = Math.floor(minY), oz = Math.floor(minZ);
   dv.setFloat64(131, sc, true); dv.setFloat64(139, sc, true); dv.setFloat64(147, sc, true);
   dv.setFloat64(155, ox, true); dv.setFloat64(163, oy, true); dv.setFloat64(171, oz, true);
   dv.setFloat64(179, maxX, true); dv.setFloat64(187, minX, true); dv.setFloat64(195, maxY, true);
   dv.setFloat64(203, minY, true); dv.setFloat64(211, maxZ, true); dv.setFloat64(219, minZ, true);
+  dv.setBigUint64(247, BigInt(n), true); dv.setBigUint64(255, BigInt(n), true);   // point count, first returns
   for (let i = 0, p = hdr; i < n; i++, p += rec) {
     dv.setInt32(p, Math.round((xy[2 * i] - ox) / sc), true);
     dv.setInt32(p + 4, Math.round((xy[2 * i + 1] - oy) / sc), true);
     dv.setInt32(p + 8, Math.round((z[i] - oz) / sc), true);
-    dv.setUint8(p + 15, 1);
+    dv.setUint8(p + 14, 0x11);                       // return 1 of 1
+    dv.setUint8(p + 16, cls ? cls[i] : 1);
   }
   return buf;
 }
 $("btn-save").addEventListener("click", () => {
   if (!lastCut) return;
-  const blob = new Blob([writeLas(lastCut.xy, lastCut.z)], { type: "application/octet-stream" });
+  const blob = new Blob([writeLas(lastCut.xy, lastCut.z, lastCut.cls)], { type: "application/octet-stream" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "slice-from-box.las";

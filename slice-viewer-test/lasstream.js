@@ -50,16 +50,18 @@
     let bytesRead = 0, pointsRead = 0;
     let cap = 1 << 20, kept = 0;
     const classCounts = new Float64Array(256);   // points in the box per classification code
-    let xy = new Float64Array(cap * 2), zs = new Float32Array(cap);
+    let xy = new Float64Array(cap * 2), zs = new Float32Array(cap), cls = new Uint8Array(cap);
     let lastReport = 0;
 
-    const keep = (x, y, z) => {
+    const keep = (x, y, z, c) => {
       if (kept === cap) {
         cap *= 2;
         const nxy = new Float64Array(cap * 2); nxy.set(xy); xy = nxy;
         const nz = new Float32Array(cap); nz.set(zs); zs = nz;
+        const nc = new Uint8Array(cap); nc.set(cls); cls = nc;
       }
-      xy[2 * kept] = x; xy[2 * kept + 1] = y; zs[kept] = z; kept++;
+      xy[2 * kept] = x; xy[2 * kept + 1] = y; zs[kept] = z; cls[kept] = c; kept++;
+      classCounts[c]++;
     };
 
     for (;;) {
@@ -95,7 +97,7 @@
           let dx = x - cx, dy = y - cy, dz = z - cz;
           if (rotated) [dx, dy, dz] = invRotate(q, dx, dy, dz);
           if (dx >= -hx && dx <= hx && dy >= -hy && dy <= hy && dz >= -hz && dz <= hz) {
-            keep(x, y, z); classCounts[dv.getUint8(pos - rl + cOff) & cMask]++;
+            keep(x, y, z, dv.getUint8(pos - rl + cOff) & cMask);
           }
         }
       }
@@ -108,7 +110,7 @@
       }
     }
     if (onProgress) onProgress({ bytesRead, total, pointsRead, kept, header: hdr, done: true });
-    return { xy: xy.subarray(0, kept * 2), z: zs.subarray(0, kept), header: hdr, bytesRead, pointsRead, classCounts };
+    return { xy: xy.subarray(0, kept * 2), z: zs.subarray(0, kept), cls: cls.subarray(0, kept), header: hdr, bytesRead, pointsRead, classCounts };
   }
 
   const api = { streamLasBox, readHeader };

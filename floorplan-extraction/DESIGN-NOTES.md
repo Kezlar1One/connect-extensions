@@ -707,6 +707,14 @@ Needs thinking through before building the extension UI:
   matching 70.9 → 86.7 %, review 67 → 44, fitted 113 → 93 m; furniture gone, a few walls the
   classifier left as 0 lost. Idea: let classes vote on the label (0-heavy face → Assumed
   Unwanted), not delete points, so missed walls still show for review.
+  **Class vote BUILT (held, branch claude/class-vote, 2026-12-17):** extract takes optional
+  per-point classes. Only when some points carry Connect codes 200–211 (else ignored, report
+  class_mode). After cleanup, each fitted/check face with < 50 % (class_wall_min, majority vote)
+  wall/column/door points (202/204/206) → Assumed Unwanted, note "mostly not classed as wall",
+  its connectors go unless along a wall. 202 never upgrades a line. Results: 35a_34class 2 found
+  59.6 % (+6.2 % of manual shown red), matching 84.2 %, review 38 (all points: 62.7 % + 3.2 % red,
+  70.9 %, 67). rm5 desk slice: furniture faces red; high slice unchanged. Streams return per-point
+  cls (LAS/LAZ/RC); slice download now LAS 1.4 point format 6 with classes.
   Also confirmed: a LAS 1.4 uploaded to Explorer and tiled with Connect's tile button keeps its
   classes in the Reality Capture tiles (same class counts). LAS 1.2/1.3 loses codes above 31.
 - Test later: run it on the full scan, export the slice with classes, and measure how

@@ -657,6 +657,61 @@
     rep.loose_pieces_dropped = drop.size;
     all = all.filter((o) => !drop.has(o));
 
+    // classes vote on the label (user, 2026-12-17). Only when the cloud uses Connect's codes
+    // (some points 200–211). TBC's 202 "wall" covers any vertical surface (cupboard fronts too),
+    // so classes never make a line a wall; a face whose points are mostly NOT wall/column/door
+    // (unclassified 0/1, floor, ceiling, temporary, …) becomes Assumed Unwanted, so a wall the
+    // classifier missed still shows for review instead of vanishing.
+    rep.class_mode = "none"; rep.faces_voted_unwanted = 0;
+    if (ctx.cls) {
+      const xy = ctx.xy, cls = ctx.cls, n = cls.length;
+      let connect = 0, other = 0;
+      for (let i = 0; i < n; i++) { const c = cls[i]; if (c >= 200 && c <= 211) connect++; else if (c > 1) other++; }
+      rep.class_mode = connect > 0 ? "connect" : other > 0 ? "unknown codes – ignored" : "none";
+      if (connect > 0) {
+        const WALLISH = new Set([202, 204, 206]);          // wall, columns, doors
+        const gc = 0.05;
+        let mnx = Infinity, mny = Infinity, mxx = -Infinity, mxy = -Infinity;
+        for (let i = 0; i < n; i++) { const x = xy[2 * i], y = xy[2 * i + 1]; if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y; }
+        const nx = Math.floor((mxx - mnx) / gc) + 1, ny = Math.floor((mxy - mny) / gc) + 1;
+        const start = new Int32Array(nx * ny + 1), cellOf = new Int32Array(n);
+        for (let i = 0; i < n; i++) { const c = Math.floor((xy[2 * i] - mnx) / gc) * ny + Math.floor((xy[2 * i + 1] - mny) / gc); cellOf[i] = c; start[c + 1]++; }
+        for (let c = 0; c < nx * ny; c++) start[c + 1] += start[c];
+        const fill = start.slice(0, nx * ny), idx = new Int32Array(n);
+        for (let i = 0; i < n; i++) idx[fill[cellOf[i]]++] = i;
+        const wallShare = (sg) => {
+          const d = dir(sg), L = len(sg);
+          const x0 = Math.max(0, Math.floor((Math.min(sg.p0[0], sg.p1[0]) - T.face_tol - mnx) / gc)), x1 = Math.min(nx - 1, Math.floor((Math.max(sg.p0[0], sg.p1[0]) + T.face_tol - mnx) / gc));
+          const y0 = Math.max(0, Math.floor((Math.min(sg.p0[1], sg.p1[1]) - T.face_tol - mny) / gc)), y1 = Math.min(ny - 1, Math.floor((Math.max(sg.p0[1], sg.p1[1]) + T.face_tol - mny) / gc));
+          let w = 0, tot = 0;
+          for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
+            const c = cx * ny + cy;
+            for (let k = start[c]; k < start[c + 1]; k++) {
+              const i = idx[k], px = xy[2 * i] - sg.p0[0], py = xy[2 * i + 1] - sg.p0[1];
+              const t = px * d[0] + py * d[1];
+              if (t < 0 || t > L || Math.abs(-px * d[1] + py * d[0]) > T.face_tol) continue;
+              tot++; if (WALLISH.has(cls[i])) w++;
+            }
+          }
+          return tot >= 10 ? w / tot : 1;                 // too few points: no vote
+        };
+        const gone = new Set();
+        for (const o of all) {
+          if (o.kind !== "fitted" && o.kind !== "isolated") continue;
+          const share = wallShare(o);
+          if (share >= T.class_wall_min) continue;
+          o.kind = "object"; o.note = `mostly not classed as wall (${Math.round(share * 100)} % wall points) – check`;
+          rep.faces_voted_unwanted++;
+          for (const q of all) {
+            if (!(q.kind === "assumed" || q.kind === "proposed" || q.kind === "doorway")) continue;
+            if (!(ptSeg(q.p0, o) < T.connect_tol || ptSeg(q.p1, o) < T.connect_tol)) continue;
+            if (!all.some((f) => f.kind === "fitted" && angDiff(dir(f), dir(q)) <= T.parallel_deg && onLine(f, q).off <= T.stack_tol)) gone.add(q);
+          }
+        }
+        all = all.filter((o) => !gone.has(o));
+      }
+    }
+
     // final: a proposed line never crosses a wall line (again, after corner closure and merging)
     {
       const n1 = all.length;
@@ -670,7 +725,7 @@
   }
 
   // ------------------------------------------------------------ main
-  function extractFloorplan(xy, userParams, zs) {
+  function extractFloorplan(xy, userParams, zs, cls) {
     const prm = Object.assign({}, DEFAULTS, userParams || {});
     const report = {};
     const D = voxelDownsample(xy, prm.voxel);
@@ -1306,8 +1361,9 @@
         fill_min: 0.40,                                             // GUESS: share of the band between two faces holding points → object top
         run_reach: 3.0,                                             // GUESS: collinear wall piece within this = same wall run (scan gap)
         side_min: 0.40, side_max: 3.0,                              // GUESS: band either side checked for scan (inside vs outline)
+        class_wall_min: 0.5,                                        // majority vote: below half wall/column/door points → Assumed Unwanted
       };
-      const cl = cleanupPlan(segs, proposals, { points: D, thresholds: T, xy, z: zs && zs.length === nP ? zs : null });
+      const cl = cleanupPlan(segs, proposals, { points: D, thresholds: T, xy, z: zs && zs.length === nP ? zs : null, cls: cls && cls.length === nP ? cls : null });
       outSegs = cl.segs; outProps = cl.proposals;
       report.cleanup = Object.assign({ stack_tol_mm: +(T.stack_tol * 1000).toFixed(1), face_dev95_mm: +(dev95 * 1000).toFixed(1) }, cl.report);
     }
