@@ -725,6 +725,11 @@ Needs thinking through before building the extension UI:
   edges classed floor (y −0.18/−0.45, x 9–10.5), temporary pieces, AND 2.5 m on the east outer
   line (x 15.04, y 2.3–4.8) classed 211 temporary through the full slice height – joinery over
   the wall or a misclassified wall (asked user). Split would delete a missed wall outright.
+  User (banyo lower): the 2.5 m east stretch is a REAL wall (TBC called it temporary); the y 3.3
+  piece is false. Split vote would delete a real wall, so it stays OFF (class_drop_max 0). Tried a
+  guard (never delete a face that carries on any line): keeps the real wall but also the false
+  piece, and halves the split's effect on banyo upper. Decision (user left it to me,
+  2026-12-17): ship the plain vote (red, never delete). Only 35a_34class showed a clear gain.
   Also confirmed: a LAS 1.4 uploaded to Explorer and tiled with Connect's tile button keeps its
   classes in the Reality Capture tiles (same class counts). LAS 1.2/1.3 loses codes above 31.
 - Test later: run it on the full scan, export the slice with classes, and measure how
