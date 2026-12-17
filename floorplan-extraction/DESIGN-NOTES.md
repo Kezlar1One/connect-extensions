@@ -147,6 +147,12 @@ versions, all wall/angle modes). Re-run after every wall-logic change; results i
      7.7 mm level 8 MB / 0.7 s / 58.4 % (no wall points lost, ~6 m flipped to Assumed Unwanted by
      the "not connected" rule). 35al at the 5.7 mm level: 45 MB vs 173 MB, recall 64.1 vs 70.7 %,
      same cause. Threshold 5 mm is half the 1 cm engine grid (derived); coarser is parked (item 32).
+  23. (user, 2026-12-17, live 1.87 M-pt classified cloud) A wall that steps out by a short return
+     and runs on slightly off-angle was flagged as check (red), then "wall behind furniture" took
+     it for furniture and drew a long Possible Wall line from the upper wall straight on through
+     empty space (plus a cyan line). Rules: (a) a piece joined to a wall line by a return at
+     its end is a step in that wall, not furniture: no "behind furniture" line for it, and not
+     isolated; (b) ties to the "not connected" fix (list item 6). Needs the slice .LAS to check.
   **Layers (user, 2026-12-16):** FP-FITTED-WALL "Fitted Wall" (green), FP-ASSUMED-WALL "Assumed
   Wall" (cyan), FP-POSSIBLE-WALL "Possible Wall" (magenta), FP-DOORWAY "Doorway" (yellow),
   FP-ASSUMED-UNWANTED "Assumed Unwanted" (red) = check pieces + wall-hung objects merged.
