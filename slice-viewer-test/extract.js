@@ -700,6 +700,12 @@
           if (o.kind !== "fitted" && o.kind !== "isolated") continue;
           const share = wallShare(o);
           if (share >= T.class_wall_min) continue;
+          if (share < T.class_drop_max) {               // split vote (test): almost no wall points → delete
+            gone.add(o); rep.faces_voted_dropped = (rep.faces_voted_dropped || 0) + 1;
+            for (const q of all) if ((q.kind === "assumed" || q.kind === "proposed" || q.kind === "doorway") && (ptSeg(q.p0, o) < T.connect_tol || ptSeg(q.p1, o) < T.connect_tol) &&
+              !all.some((f) => f !== o && f.kind === "fitted" && angDiff(dir(f), dir(q)) <= T.parallel_deg && onLine(f, q).off <= T.stack_tol)) gone.add(q);
+            continue;
+          }
           o.kind = "object"; o.note = `mostly not classed as wall (${Math.round(share * 100)} % wall points) – check`;
           rep.faces_voted_unwanted++;
           for (const q of all) {
@@ -1362,6 +1368,7 @@
         run_reach: 3.0,                                             // GUESS: collinear wall piece within this = same wall run (scan gap)
         side_min: 0.40, side_max: 3.0,                              // GUESS: band either side checked for scan (inside vs outline)
         class_wall_min: 0.5,                                        // majority vote: below half wall/column/door points → Assumed Unwanted
+        class_drop_max: prm.class_drop_max || 0,                    // split vote (off by default): below this share the face is deleted
       };
       const cl = cleanupPlan(segs, proposals, { points: D, thresholds: T, xy, z: zs && zs.length === nP ? zs : null, cls: cls && cls.length === nP ? cls : null });
       outSegs = cl.segs; outProps = cl.proposals;

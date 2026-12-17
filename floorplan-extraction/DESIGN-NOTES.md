@@ -715,6 +715,11 @@ Needs thinking through before building the extension UI:
   59.6 % (+6.2 % of manual shown red), matching 84.2 %, review 38 (all points: 62.7 % + 3.2 % red,
   70.9 %, 67). rm5 desk slice: furniture faces red; high slice unchanged. Streams return per-point
   cls (LAS/LAZ/RC); slice download now LAS 1.4 point format 6 with classes.
+  banyoUpperClas (user, 2026-12-17; new building, 12.3 M pts, thin slice z 3.65–3.80, 202 91 %,
+  206 3.4 %, 204 2.3 %, 211 2.4 %, 0 0.6 %): all points already clean (red 17 m). Vote: 30 faces
+  red (red 25 m, fitted 174.5 → 166.2 m). Split vote (class_drop_max 0.1, GUESS, off by default):
+  22 faces deleted, 8 red, red back to 17 m; the removed pieces sit on temporary/unclassified
+  points (furniture).
   Also confirmed: a LAS 1.4 uploaded to Explorer and tiled with Connect's tile button keeps its
   classes in the Reality Capture tiles (same class counts). LAS 1.2/1.3 loses codes above 31.
 - Test later: run it on the full scan, export the slice with classes, and measure how
