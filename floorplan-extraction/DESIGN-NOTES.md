@@ -683,6 +683,8 @@ Needs thinking through before building the extension UI:
   0/1 (formats 0–5 can't hold 202).
   Source of that cloud: TBC classification published straight from TBC to Trimble Reality
   Capture (TRCPS), so a TBC publish keeps classes (no LAS 1.2 limit) = the "clearly mapped" path.
+  Also confirmed: a LAS 1.4 uploaded to Explorer and tiled with Connect's tile button keeps its
+  classes in the Reality Capture tiles (same class counts). LAS 1.2/1.3 loses codes above 31.
 - Test later: run it on the full scan, export the slice with classes, and measure how
   many points on our fitted lines are labelled Wall vs how many furniture points are.
 
