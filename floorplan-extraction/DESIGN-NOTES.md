@@ -681,6 +681,8 @@ Needs thinking through before building the extension UI:
   cloud.js pointClassCount = 202 wall 52 %, 203 ceiling 29 %, 201 floor 12 %, 211 temporary 5 %,
   0 2 %. Clip box Z 0.99–1.38 m: 202 wall 99.8 %. A TBC LAS 1.2 export (Unnamed.las) only had
   0/1 (formats 0–5 can't hold 202).
+  Source of that cloud: TBC classification published straight from TBC to Trimble Reality
+  Capture (TRCPS), so a TBC publish keeps classes (no LAS 1.2 limit) = the "clearly mapped" path.
 - Test later: run it on the full scan, export the slice with classes, and measure how
   many points on our fitted lines are labelled Wall vs how many furniture points are.
 
