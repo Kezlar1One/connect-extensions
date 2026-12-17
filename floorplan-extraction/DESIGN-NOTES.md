@@ -699,6 +699,14 @@ Needs thinking through before building the extension UI:
   furniture), 0 2 %. The fix-23 cupboard face (x 1.70, z 0.8–1.1, ~1.8 m above floor) is 99.6 %
   202: TBC's "wall" = any vertical surface. So 202 can't prove a wall; classes only help as a
   negative (201/203/211 points aren't wall).
+  rm5 test (fix-23 engine): desk-height slice, ignoring 201/203/211 removed all furniture noise
+  (temporary = table, chairs, desk clutter); high slice all 202, no change. Cabinet front along the
+  east wall is 202 too.
+  35a_34class 2 (user's reclassified copy, "not perfect"): 0 35 %, 202 64 %, 204 0.9 %, 206 0.2 %
+  (no floor/ceiling/temporary). Ignoring class 0 vs all, scored on 35al manual: found 62.7 → 59.9 %,
+  matching 70.9 → 86.7 %, review 67 → 44, fitted 113 → 93 m; furniture gone, a few walls the
+  classifier left as 0 lost. Idea: let classes vote on the label (0-heavy face → Assumed
+  Unwanted), not delete points, so missed walls still show for review.
   Also confirmed: a LAS 1.4 uploaded to Explorer and tiled with Connect's tile button keeps its
   classes in the Reality Capture tiles (same class counts). LAS 1.2/1.3 loses codes above 31.
 - Test later: run it on the full scan, export the slice with classes, and measure how
