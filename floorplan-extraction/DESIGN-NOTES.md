@@ -671,6 +671,10 @@ Needs thinking through before building the extension UI:
   0 and 202 in the same box. Live test needed: does Connect keep an uploaded LAS's classes in
   its Reality Capture tiles, and where does its AI classification put classes?
   Note: the sample's codes 202/204/206 match Connect's viewer list (wall, columns, doors).
+- **Live result 2026-12-17:** Reality Capture tiles DO carry classes. Cloud of 1.87 M points:
+  cloud.js pointClassCount = 202 wall 52 %, 203 ceiling 29 %, 201 floor 12 %, 211 temporary 5 %,
+  0 2 %. Clip box Z 0.99–1.38 m: 202 wall 99.8 %. A TBC LAS 1.2 export (Unnamed.las) only had
+  0/1 (formats 0–5 can't hold 202).
 - Test later: run it on the full scan, export the slice with classes, and measure how
   many points on our fitted lines are labelled Wall vs how many furniture points are.
 
